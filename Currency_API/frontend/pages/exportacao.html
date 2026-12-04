@@ -1,1 +1,54 @@
-#página_exportacao_frontend
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exportação | Observatório de Câmbio</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Observatório <span>de Câmbio</span></a>
+    <nav aria-label="Navegação principal">
+      <a href="/">Pipeline</a>
+      <a href="/historico">Execuções</a>
+      <a class="active" href="/exportacao">Exportação</a>
+    </nav>
+  </header>
+  <main class="page-shell">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">DADOS PARA ANÁLISE</p>
+        <h1>Exportar dados Gold</h1>
+        <p class="muted">Baixe as tabelas analíticas prontas para uso em planilhas e relatórios.</p>
+      </div>
+    </section>
+    <section class="panel export-panel">
+      <div class="export-icon" aria-hidden="true">↓</div>
+      <h2>Escolha os dados</h2>
+      <p class="muted">O arquivo contém cotações, boletins e variações da camada Gold.</p>
+      <form id="export-form" class="export-form">
+        <label class="field">
+          <span>Moeda</span>
+          <select id="export-currency">
+            <option value="USD">Dólar (USD)</option>
+            <option value="EUR">Euro (EUR)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Formato</span>
+          <select id="export-format">
+            <option value="csv">CSV</option>
+            <option value="xlsx">Excel (.xlsx)</option>
+          </select>
+        </label>
+        <button class="button button-primary" type="submit">Baixar arquivo <span aria-hidden="true">↓</span></button>
+      </form>
+      <div id="export-message" class="notice" role="status" aria-live="polite" hidden></div>
+      <p class="table-caption">Tabelas consultadas: <code>gold_dol_cambio</code> e <code>gold_euro_cambio</code>.</p>
+    </section>
+  </main>
+  <script src="/static/JS/api.js"></script>
+  <script src="/static/JS/exportacao.js"></script>
+</body>
+</html>
