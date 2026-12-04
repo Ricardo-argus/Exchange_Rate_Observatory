@@ -33,6 +33,7 @@ services:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
       AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
       PYTHONPATH: /opt/airflow:/opt/airflow/include
     volumes:
       - ./dags:/opt/airflow/dags
@@ -73,6 +74,32 @@ services:
       - .:/usr/app
     working_dir: /usr/app
     command: ["dbt", "run"]
+
+  currency-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - airflow-webserver
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      AIRFLOW_API_URL: http://airflow-webserver:8080
+      AIRFLOW_WEB_URL: ${AIRFLOW_WEB_URL:-http://localhost:8080}
+      AIRFLOW_API_USER: ${AIRFLOW_API_USER:-}
+      AIRFLOW_API_PASSWORD: ${AIRFLOW_API_PASSWORD:-}
+      PYTHONPATH: /opt/airflow:/opt/airflow/include
+    volumes:
+      - ./Currency_API:/opt/airflow/Currency_API
+    working_dir: /opt/airflow/Currency_API
+    ports:
+      - "8000:8000"
+    entrypoint: ["uvicorn"]
+    command: ["backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 volumes:
   postgres_data:
