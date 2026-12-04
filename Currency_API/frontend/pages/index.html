@@ -7,26 +7,31 @@
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
   <header class="topbar">
-    <a class="brand" href="/">Observatório <span>de Câmbio</span></a>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">↗</span><span class="brand-copy">Observatório <span>de Câmbio</span></span></a>
     <nav aria-label="Navegação principal">
-      <a class="active" href="/">Pipeline</a>
+      <a class="active" href="/" aria-current="page">Pipeline</a>
       <a href="/historico">Execuções</a>
       <a href="/exportacao">Exportação</a>
     </nav>
   </header>
 
-  <main class="page-shell">
+  <main id="main-content" class="page-shell">
     <section class="page-heading">
       <div>
         <p class="eyebrow">ORQUESTRAÇÃO CAMBIAL</p>
-        <h1>Executar pipeline</h1>
+        <h1>Executar <em>pipeline</em></h1>
         <p class="muted">Selecione moedas e período. A execução será enviada ao Airflow.</p>
       </div>
-      <span class="status-pill"><span class="status-dot"></span>Airflow integrado</span>
+      <span class="status-pill">PTAX · Banco Central do Brasil</span>
     </section>
 
     <section class="panel form-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">CONFIGURAÇÃO DA EXTRAÇÃO</p><h2>Seu próximo movimento começa nos dados.</h2></div>
+        <span class="panel-tag">BRL como referência</span>
+      </div>
       <form id="pipeline-form">
         <fieldset class="field-group">
           <legend>Moedas</legend>
@@ -82,6 +87,7 @@
         <p>Executa dbt e a DAG de gráficos quando USD e EUR estão selecionados.</p>
       </article>
     </section>
+    <footer class="page-footer"><span>Observatório de Câmbio</span><span>PTAX · PostgreSQL · Airflow · dbt</span></footer>
   </main>
   <script src="/static/JS/api.js"></script>
   <script src="/static/JS/cotacoes.js"></script>
