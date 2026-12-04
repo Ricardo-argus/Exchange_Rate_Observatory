@@ -40,7 +40,6 @@ services:
       - ./include:/opt/airflow/include
       - ./logs:/opt/airflow/logs
       - ./charts:/opt/airflow/output_charts
-      - ./excel_analyses:/opt/airflow/excel_analyses
     ports:
       - "8080:8080"
     command: webserver
@@ -63,7 +62,6 @@ services:
       - ./include:/opt/airflow/include
       - ./logs:/opt/airflow/logs
       - ./charts:/opt/airflow/output_charts
-      - ./excel_analyses:/opt/airflow/excel_analyses
     command: scheduler
 
   dbt:
