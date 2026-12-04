@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Execuções | Observatório de Câmbio</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">↗</span><span class="brand-copy">Observatório <span>de Câmbio</span></span></a>
+    <nav aria-label="Navegação principal">
+      <a href="/">Pipeline</a>
+      <a class="active" href="/historico" aria-current="page">Execuções</a>
+      <a href="/exportacao">Exportação</a>
+    </nav>
+  </header>
+  <main id="main-content" class="page-shell">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">MONITORAMENTO</p>
+        <h1>Histórico de <em>execuções</em></h1>
+        <p class="muted">Status, moedas e período das últimas execuções do Airflow.</p>
+      </div>
+      <span class="status-pill">Rastreabilidade em cada etapa</span>
+    </section>
+    <section class="panel table-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">ATIVIDADE DO PIPELINE</p><h2>Execuções recentes</h2></div>
+        <button id="refresh-history" class="button button-secondary" type="button"><span aria-hidden="true">↻</span> Atualizar</button>
+      </div>
+      <div id="history-message" class="notice" role="status" aria-live="polite" hidden></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Iniciada</th>
+              <th>Moedas</th>
+              <th>Período</th>
+              <th>Status</th>
+              <th>Detalhes</th>
+            </tr>
+          </thead>
+          <tbody id="history-rows">
+            <tr><td class="empty-state" colspan="5">Carregando execuções...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-caption">Os registros e estados são consultados diretamente na DAG <code>monitoramento_cambial</code>.</p>
+    </section>
+    <footer class="page-footer"><span>Observatório de Câmbio</span><span>PTAX · PostgreSQL · Airflow · dbt</span></footer>
+  </main>
+  <script src="/static/JS/api.js"></script>
+  <script src="/static/JS/historico.js"></script>
+</body>
+</html>

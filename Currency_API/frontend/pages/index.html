@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Executar pipeline | Observatório de Câmbio</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">↗</span><span class="brand-copy">Observatório <span>de Câmbio</span></span></a>
+    <nav aria-label="Navegação principal">
+      <a class="active" href="/" aria-current="page">Pipeline</a>
+      <a href="/historico">Execuções</a>
+      <a href="/exportacao">Exportação</a>
+    </nav>
+  </header>
+
+  <main id="main-content" class="page-shell">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">ORQUESTRAÇÃO CAMBIAL</p>
+        <h1>Executar <em>pipeline</em></h1>
+        <p class="muted">Selecione moedas e período. A execução será enviada ao Airflow.</p>
+      </div>
+      <span class="status-pill">PTAX · Banco Central do Brasil</span>
+    </section>
+
+    <section class="panel form-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">CONFIGURAÇÃO DA EXTRAÇÃO</p><h2>Seu próximo movimento começa nos dados.</h2></div>
+        <span class="panel-tag">BRL como referência</span>
+      </div>
+      <form id="pipeline-form">
+        <fieldset class="field-group">
+          <legend>Moedas</legend>
+          <div id="currencies" class="currency-options" aria-live="polite">
+            <p class="muted">Carregando moedas...</p>
+          </div>
+          <small>USD e EUR alimentam os pipelines existentes. Selecione ambas para executar também o join cambial e os modelos dbt dependentes.</small>
+        </fieldset>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Data inicial</span>
+            <input id="start-date" name="start_date" type="date" min="2022-01-01" required>
+          </label>
+          <label class="field">
+            <span>Data final</span>
+            <input id="end-date" name="end_date" type="date" required>
+          </label>
+          <label class="field field-wide">
+            <span>Tipo de boletim</span>
+            <select id="bulletin" name="bulletin" required>
+              <option value="TODOS">Todos os boletins</option>
+              <option value="Abertura">Abertura</option>
+              <option value="Fechamento">Fechamento</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-footer">
+          <p class="form-note">A ingestão consulta a API PTAX do Banco Central e grava na camada Bronze.</p>
+          <button id="submit-button" class="button button-primary" type="submit">
+            <span>Executar pipeline</span><span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div id="pipeline-message" class="notice" role="status" aria-live="polite" hidden></div>
+      </form>
+    </section>
+
+    <section class="info-grid">
+      <article class="info-card">
+        <span class="step-number">01</span>
+        <h2>Ingestão PTAX</h2>
+        <p>Busca cotações no período selecionado e atualiza as tabelas Bronze com upsert.</p>
+      </article>
+      <article class="info-card">
+        <span class="step-number">02</span>
+        <h2>Silver e Gold</h2>
+        <p>Calcula variações e publica tabelas analíticas para consumo e exportação.</p>
+      </article>
+      <article class="info-card">
+        <span class="step-number">03</span>
+        <h2>Qualidade e métricas</h2>
+        <p>Executa dbt e a DAG de gráficos quando USD e EUR estão selecionados.</p>
+      </article>
+    </section>
+    <footer class="page-footer"><span>Observatório de Câmbio</span><span>PTAX · PostgreSQL · Airflow · dbt</span></footer>
+  </main>
+  <script src="/static/JS/api.js"></script>
+  <script src="/static/JS/cotacoes.js"></script>
+</body>
+</html>

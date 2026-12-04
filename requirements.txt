@@ -8,3 +8,5 @@ seaborn
 matplotlib
 numpy
 psycopg2-binary
+fastapi>=0.110,<0.116
+uvicorn>=0.23,<0.35
