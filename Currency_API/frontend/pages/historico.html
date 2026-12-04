@@ -7,24 +7,29 @@
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
   <header class="topbar">
-    <a class="brand" href="/">Observatório <span>de Câmbio</span></a>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">↗</span><span class="brand-copy">Observatório <span>de Câmbio</span></span></a>
     <nav aria-label="Navegação principal">
       <a href="/">Pipeline</a>
-      <a class="active" href="/historico">Execuções</a>
+      <a class="active" href="/historico" aria-current="page">Execuções</a>
       <a href="/exportacao">Exportação</a>
     </nav>
   </header>
-  <main class="page-shell">
+  <main id="main-content" class="page-shell">
     <section class="page-heading">
       <div>
         <p class="eyebrow">MONITORAMENTO</p>
-        <h1>Histórico de execuções</h1>
+        <h1>Histórico de <em>execuções</em></h1>
         <p class="muted">Status, moedas e período das últimas execuções do Airflow.</p>
       </div>
-      <button id="refresh-history" class="button button-secondary" type="button">Atualizar</button>
+      <span class="status-pill">Rastreabilidade em cada etapa</span>
     </section>
     <section class="panel table-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">ATIVIDADE DO PIPELINE</p><h2>Execuções recentes</h2></div>
+        <button id="refresh-history" class="button button-secondary" type="button"><span aria-hidden="true">↻</span> Atualizar</button>
+      </div>
       <div id="history-message" class="notice" role="status" aria-live="polite" hidden></div>
       <div class="table-wrap">
         <table>
@@ -44,6 +49,7 @@
       </div>
       <p class="table-caption">Os registros e estados são consultados diretamente na DAG <code>monitoramento_cambial</code>.</p>
     </section>
+    <footer class="page-footer"><span>Observatório de Câmbio</span><span>PTAX · PostgreSQL · Airflow · dbt</span></footer>
   </main>
   <script src="/static/JS/api.js"></script>
   <script src="/static/JS/historico.js"></script>
