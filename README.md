@@ -109,3 +109,9 @@ Modelos para obter media de valores, variações de compra e venda, obter revenu
 ## EXCEL VBA MACROS
 
 Uma Planilha excel fará a atualização do link da API do BACEN para atualizar diariamente o câmbio do euro e dolar usando Macros e linkando ao banco de dados Postgres através do ODBC installer, além de importar tabelas, criar gráficos e tabelas dinâmicas com as tabelas criadas pelo orquestrador utilizando os scripts python.
+
+## Aplicação Web de câmbio
+
+A aplicação em `Currency_API` substitui a seleção manual de URLs do Excel para iniciar o pipeline: consulta a API PTAX, acompanha execuções da DAG `monitoramento_cambial` e exporta tabelas Gold em CSV ou XLSX. Ela oferece páginas de pipeline, histórico e exportação, atualmente para USD e EUR.
+
+Consulte [Currency_API/README.md](Currency_API/README.md) para configuração das credenciais da API Airflow, execução via Docker Compose, endpoints e limites atuais do seletor de moedas.
