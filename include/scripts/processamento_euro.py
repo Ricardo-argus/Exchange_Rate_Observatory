@@ -48,6 +48,9 @@ def process_euro_data():
         # Apaga dados antigos
         conn.execute(sa.text("DELETE FROM silver_euro_cambio"))
 
+        if not rows:
+            return
+
         # Faz o Upsert
         stmt = insert(silver_euro).values(rows)
         stmt = stmt.on_conflict_do_update(

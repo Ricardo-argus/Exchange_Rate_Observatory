@@ -71,6 +71,9 @@ def gold_dol_data():
     # Cria Tabela se nao existir
     metadata.create_all(engine)
 
+    if not rows:
+        return
+
     with engine.begin() as conn:
 
         stmt = insert(gold_dol).values(rows)
