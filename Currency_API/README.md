@@ -8,6 +8,8 @@ Aplicação web para iniciar os pipelines cambiais do Airflow, acompanhar execu�
 - **Execuções (`/historico`)**: consulta os estados e parâmetros recentes da DAG no Airflow e oferece link para seus detalhes.
 - **Exportação (`/exportacao`)**: baixa `gold_dol_cambio` ou `gold_euro_cambio` em CSV ou XLSX.
 
+As três páginas compartilham uma identidade visual azul/navy, navegação em cápsulas e layouts responsivos. Os formulários, botões e endpoints permanecem os mesmos. Com os containers ativos, alterações de HTML/CSS aparecem ao atualizar o navegador; use `Ctrl+F5` se os estilos estiverem em cache.
+
 Os pipelines implementados atualmente processam apenas USD e EUR. A seleção de uma moeda executa ingestão, Silver e Gold dessa moeda. O join USD/EUR, os modelos dbt e a DAG de gráficos são executados quando ambas são selecionadas.
 
 ## Inicialização com Docker Compose
