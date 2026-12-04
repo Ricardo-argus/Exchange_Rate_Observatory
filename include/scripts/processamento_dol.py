@@ -49,6 +49,9 @@ def process_dol_data():
         # Apaga os dados antigos
         conn.execute(sa.text("DELETE FROM silver_dol_cambio"))
 
+        if not rows:
+            return
+
     # Faz o upsert
         stmt = insert(silver_dol).values(rows)
         stmt = stmt.on_conflict_do_update(

@@ -65,6 +65,9 @@ def joins_cambio():
 
     metadata.create_all(engine)
 
+    if not rows:
+        return
+
     with engine.begin() as conn:
 
     # Faz o upsert

@@ -73,6 +73,9 @@ def gold_euro_data():
     # Cria Tabela se nao existir
     metadata.create_all(engine)
 
+    if not rows:
+        return
+
     with engine.begin() as conn:
 
     # Faz o upsert das colunas
