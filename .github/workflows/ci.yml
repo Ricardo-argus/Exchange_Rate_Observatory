@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:13
+        env:
+          POSTGRES_USER: pipeline_test
+          POSTGRES_PASSWORD: pipeline_test
+          POSTGRES_DB: pipeline_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RUN_POSTGRES_TESTS: '1'
+      POSTGRES_USER: pipeline_test
+      POSTGRES_PASSWORD: pipeline_test
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: '5432'
+      POSTGRES_DB: pipeline_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install test dependencies
+        run: python -m pip install pandas sqlalchemy requests psycopg2-binary
+      - name: Run unit and PostgreSQL integration tests
+        run: python -m unittest include.test.pytest.pytest1 include.test.pytest.test_processamento_moeda -v
