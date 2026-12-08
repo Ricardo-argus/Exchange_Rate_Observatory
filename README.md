@@ -51,12 +51,18 @@ Aplicação web
 As ingestões de USD e EUR são executadas em paralelo quando ambas são selecionadas.
 
 - **Bronze**: o módulo compartilhado `ingestao_moeda.py` monta a consulta PTAX usando moeda e período, cria a tabela quando necessário e faz upsert pela data/hora da cotação.
-- **Silver**: os scripts de processamento calculam variações absolutas e percentuais de compra e venda.
+- **Silver**: o módulo compartilhado `processamento_moeda.py` calcula variações absolutas e percentuais de compra e venda, mantendo as tabelas atuais de USD e EUR.
 - **Gold**: os scripts publicam tabelas por moeda com data e hora de publicação e métricas de variação.
 - **Comparação cambial**: o join das tabelas Gold publica `cambio_eur_usd`.
 - **dbt e gráficos**: o pipeline executa os modelos e testes SQL e aciona a DAG de gráficos.
 
 Quando apenas uma moeda é selecionada, são executadas as etapas Bronze, Silver e Gold dessa moeda. O join, as tarefas dbt dependentes e o acionamento da DAG de gráficos são ignorados nessa execução.
+
+## Testes e integração contínua
+
+O GitHub Actions executa testes unitários e de integração com PostgreSQL 13 em pushes e pull requests. O teste de integração cria e remove um esquema isolado para conferir o reprocessamento e a separação de USD e EUR. Para executá-los localmente, configure as variáveis `POSTGRES_*` e `RUN_POSTGRES_TESTS=1`, e rode `python -m unittest include.test.pytest.pytest1 include.test.pytest.test_processamento_moeda -v`. Sem `RUN_POSTGRES_TESTS=1`, os testes unitários ainda são executados.
+
+O pipeline continua limitado a USD e EUR e às tabelas por moeda. Uma dimensão de moedas, tabelas consolidadas, staging/MERGE, Great Expectations e implantação automática ainda dependem de implementação e migração dos consumidores existentes.
 
 ## Executar com Docker Compose
 
