@@ -7,8 +7,7 @@ from airflow.utils.trigger_rule import TriggerRule
 from datetime import date, datetime
 from include.scripts.ingestao_dol import ingest_data
 from include.scripts.ingestao_euro import ingest_euro_data
-from include.scripts.processamento_dol import process_dol_data
-from include.scripts.processamento_euro import process_euro_data
+from include.scripts.processamento_moeda import process_currency_data
 from include.scripts.Gold_dol import gold_dol_data
 from include.scripts.Gold_euro import gold_euro_data
 from include.scripts.variacoes_cambio import joins_cambio
@@ -54,11 +53,11 @@ def ingest_euro(**context):
 
 
 def process_dolar(**context):
-    return _run_selected("USD", process_dol_data, context)
+    return _run_selected("USD", lambda: process_currency_data("USD"), context)
 
 
 def process_euro(**context):
-    return _run_selected("EUR", process_euro_data, context)
+    return _run_selected("EUR", lambda: process_currency_data("EUR"), context)
 
 
 def gold_dolar(**context):
