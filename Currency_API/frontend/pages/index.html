@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Executar pipeline | Observatório de Câmbio</title>
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/style.css?v=currency-dropdown">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
@@ -35,10 +35,11 @@
       <form id="pipeline-form">
         <fieldset class="field-group">
           <legend>Moedas</legend>
-          <div id="currencies" class="currency-options" aria-live="polite">
-            <p class="muted">Carregando moedas...</p>
-          </div>
-          <small>USD e EUR alimentam os pipelines existentes. Selecione ambas para executar também o join cambial e os modelos dbt dependentes.</small>
+          <details id="currency-dropdown" class="currency-dropdown">
+            <summary><span id="currency-selection" aria-live="polite">Carregando moedas...</span></summary>
+            <div id="currencies" class="currency-options"></div>
+          </details>
+          <small>Marque uma ou mais moedas para executar a ingestão e o processamento.</small>
         </fieldset>
 
         <div class="form-grid">
@@ -84,12 +85,12 @@
       <article class="info-card">
         <span class="step-number">03</span>
         <h2>Qualidade e métricas</h2>
-        <p>Executa dbt e a DAG de gráficos quando USD e EUR estão selecionados.</p>
+        <p>Executa dbt e a DAG de gráficos quando USD, EUR e Libra estão selecionados.</p>
       </article>
     </section>
     <footer class="page-footer"><span>Observatório de Câmbio</span><span>PTAX · PostgreSQL · Airflow · dbt</span></footer>
   </main>
   <script src="/static/JS/api.js"></script>
-  <script src="/static/JS/cotacoes.js"></script>
+  <script src="/static/JS/cotacoes.js?v=currency-dropdown"></script>
 </body>
 </html>

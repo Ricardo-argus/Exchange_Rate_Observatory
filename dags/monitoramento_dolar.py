@@ -7,9 +7,11 @@ from airflow.utils.trigger_rule import TriggerRule
 from datetime import date, datetime
 from include.scripts.ingestao_dol import ingest_data
 from include.scripts.ingestao_euro import ingest_euro_data
+from include.scripts.ingestao_gbp import ingest_gbp_data
 from include.scripts.processamento_moeda import process_currency_data
 from include.scripts.Gold_dol import gold_dol_data
 from include.scripts.Gold_euro import gold_euro_data
+from include.scripts.Gold_libra import gold_gbp_data
 from include.scripts.variacoes_cambio import joins_cambio
 from airflow.utils.task_group import TaskGroup
 
@@ -51,6 +53,9 @@ def ingest_dolar(**context):
 def ingest_euro(**context):
     return _ingest("EUR", ingest_euro_data, context)
 
+def ingest_gbp(**context):
+    return _ingest("GBP", ingest_gbp_data, context)
+
 
 def process_dolar(**context):
     return _run_selected("USD", lambda: process_currency_data("USD"), context)
@@ -58,6 +63,9 @@ def process_dolar(**context):
 
 def process_euro(**context):
     return _run_selected("EUR", lambda: process_currency_data("EUR"), context)
+
+def process_gbp(**context):
+   return _run_selected("GBP", lambda: process_currency_data("GBP"), context)
 
 
 def gold_dolar(**context):
@@ -67,12 +75,15 @@ def gold_dolar(**context):
 def gold_euro(**context):
     return _run_selected("EUR", gold_euro_data, context)
 
+def gold_gbp(**context):
+    return _run_selected("GBP", gold_gbp_data, context)
+
 
 def join_selected_currencies(**context):
-    currencies = set(_run_conf(context).get("currencies", ["USD", "EUR"]))
-    if currencies != {"USD", "EUR"}:
+    currencies = set(_run_conf(context).get("currencies", ["USD", "EUR", "GBP"]))
+    if currencies != {"USD", "EUR", "GBP"}:
         raise AirflowSkipException(
-            "O join cambial e os modelos dbt atuais precisam de USD e EUR."
+            "O join cambial e os modelos dbt atuais precisam de USD, EUR e GBP."
         )
     return joins_cambio()
 
@@ -96,6 +107,12 @@ with DAG(
         t4 = PythonOperator(task_id="processamento_euro", python_callable=process_euro)
         t6 = PythonOperator(task_id="Gold_euro", python_callable=gold_euro)
         t2 >> t4 >> t6
+
+    with TaskGroup("pipeline_gbp") as pipeline_gbp:
+        t7 = PythonOperator(task_id="ingestao_gbp", python_callable=ingest_gbp)
+        t8 = PythonOperator(task_id="processamento_gbp", python_callable=process_gbp)
+        t9 = PythonOperator(task_id="Gold_gbp", python_callable=gold_gbp)
+        t7 >> t8 >> t9
 
 
     join_cambios = PythonOperator(
@@ -129,4 +146,4 @@ with DAG(
     )
 
 
-    [pipeline_dolar, pipeline_euro] >> join_cambios >> dbt_process >> trigger_graficos 
+    [pipeline_dolar, pipeline_euro, pipeline_gbp] >> join_cambios >> dbt_process >> trigger_graficos 
