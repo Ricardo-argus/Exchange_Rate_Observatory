@@ -14,12 +14,13 @@ router = APIRouter(prefix="/api/exportacoes", tags=["exportacoes"])
 TABELAS_GOLD: Dict[str, str] = {
     "USD": "gold_dol_cambio",
     "EUR": "gold_euro_cambio",
+    "GBP": "gold_libra_cambio",
 }
 
 
 @router.get("/gold")
 def exportar_gold(
-    moeda: str = Query(..., regex="^(USD|EUR)$"),
+    moeda: str = Query(..., regex="^(USD|EUR|GBP)$"),
     formato: str = Query("csv", regex="^(csv|xlsx)$"),
 ):
     table_name = TABELAS_GOLD[moeda]
