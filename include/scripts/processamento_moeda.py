@@ -3,7 +3,6 @@ import logging
 import pandas as pd
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
-
 from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
 
 
@@ -12,6 +11,7 @@ logger = logging.getLogger(__name__)
 SILVER_TABLES_BY_CURRENCY = {
     "USD": "silver_dol_cambio",
     "EUR": "silver_euro_cambio",
+    "GBP": "silver_libra_cambio",
 }
 
 
