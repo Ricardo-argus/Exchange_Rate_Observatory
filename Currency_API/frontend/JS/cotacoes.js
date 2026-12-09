@@ -1,5 +1,7 @@
 const form = document.getElementById("pipeline-form");
+const currencyDropdown = document.getElementById("currency-dropdown");
 const currencyContainer = document.getElementById("currencies");
+const currencySelection = document.getElementById("currency-selection");
 const message = document.getElementById("pipeline-message");
 const submitButton = document.getElementById("submit-button");
 const today = new Date();
@@ -13,6 +15,15 @@ document.getElementById("start-date").value = "2022-01-01";
 document.getElementById("end-date").value = localToday;
 document.getElementById("end-date").max = localToday;
 
+function updateCurrencySelection() {
+  const selected = Array.from(
+    currencyContainer.querySelectorAll('input[name="currency"]:checked')
+  ).map((input) => input.dataset.label);
+  currencySelection.textContent = selected.length
+    ? selected.join(", ")
+    : "Selecione as moedas";
+}
+
 async function loadCurrencies() {
   try {
     const data = await CurrencyApi.request("/api/moedas");
@@ -24,21 +35,34 @@ async function loadCurrencies() {
       checkbox.type = "checkbox";
       checkbox.name = "currency";
       checkbox.value = moeda.codigo;
+      checkbox.dataset.label = `${moeda.nome} (${moeda.codigo})`;
       checkbox.checked = true;
-      const copy = document.createElement("span");
-      const code = document.createElement("strong");
-      const name = document.createElement("small");
-      code.textContent = moeda.codigo;
-      name.textContent = moeda.nome;
-      copy.append(code, name);
-      label.append(checkbox, copy);
+      checkbox.addEventListener("change", updateCurrencySelection);
+      const name = document.createElement("span");
+      name.textContent = checkbox.dataset.label;
+      label.append(checkbox, name);
       currencyContainer.append(label);
     });
+    updateCurrencySelection();
   } catch (error) {
     currencyContainer.textContent = error.message;
-    currencyContainer.className = "currency-options error-text";
+    currencyContainer.classList.add("error-text");
+    currencySelection.textContent = "Não foi possível carregar as moedas";
   }
 }
+
+document.addEventListener("click", (event) => {
+  if (!currencyDropdown.contains(event.target)) {
+    currencyDropdown.open = false;
+  }
+});
+
+currencyDropdown.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && currencyDropdown.open) {
+    currencyDropdown.open = false;
+    currencyDropdown.querySelector("summary").focus();
+  }
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
