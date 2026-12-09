@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 TABLES_BY_CURRENCY = {
     "USD": "bronze_dol_cambio",
     "EUR": "bronze_euro_cambio",
+    "GBP": "bronze_libra_cambio",
 }
 ALLOWED_BULLETINS = {"TODOS", "Abertura", "Fechamento"}
 
@@ -77,12 +78,7 @@ def _fetch_quotes(
     return payload["value"]
 
 
-def ingest_currency_data(
-    currency: str,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-    bulletin: str = "TODOS",
-) -> int:
+def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_date: Optional[str] = None, bulletin: str = "TODOS",) -> int:
     if currency not in TABLES_BY_CURRENCY:
         raise ValueError("Moeda não suportada pelo pipeline: {}".format(currency))
     if bulletin not in ALLOWED_BULLETINS:
