@@ -6,135 +6,150 @@ from unittest.mock import patch
 import pandas as pd
 import sqlalchemy as sa
 
-from include.scripts.ingestao_moeda import _database_engine
-from include.scripts.processamento_moeda import _calculate_variations, process_currency_data
+from include.scripts.dimensao_bulletin import normalize_bulletin
+from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
+from include.scripts.processamento_moeda import _calculate_variations
 
 
 class CurrencyProcessingTests(unittest.TestCase):
-    def test_calculates_variations_without_changing_input(self):
+    def test_variations_and_zero_denominator(self):
         quotes = pd.DataFrame({
-            "cotacao_compra": [5.0, 5.25, 5.0],
+            "cotacao_compra": [0.0, 5.0, 5.25],
             "cotacao_venda": [5.1, 5.61, 5.1],
         })
-
         result = _calculate_variations(quotes)
-
-        self.assertEqual(result["variacao_compra"].tolist(), [0.0, 0.25, -0.25])
-        self.assertEqual(result["variacao_venda"].tolist(), [0.0, 0.51, -0.51])
-        self.assertEqual(result["variacao_pct_compra"].tolist(), [0.0, 5.0, -4.76])
+        self.assertEqual(result["variacao_compra"].tolist(), [0.0, 5.0, 0.25])
+        self.assertEqual(result["variacao_pct_compra"].tolist(), [0.0, 0.0, 5.0])
         self.assertEqual(result["variacao_pct_venda"].tolist(), [0.0, 10.0, -9.09])
         self.assertNotIn("variacao_compra", quotes)
 
-    def test_rejects_unsupported_currency_before_connecting(self):
-        with patch("include.scripts.processamento_moeda._database_engine") as engine:
-            with self.assertRaises(ValueError):
-                process_currency_data("JPY")
-            engine.assert_not_called()
-
-    def test_legacy_entry_points_delegate_to_shared_processing(self):
-        from include.scripts.processamento_dol import process_dol_data
-        from include.scripts.processamento_euro import process_euro_data
-
-        for module, function, currency in (
-            ("processamento_dol", process_dol_data, "USD"),
-            ("processamento_euro", process_euro_data, "EUR"),
-        ):
-            with self.subTest(currency=currency), patch(
-                "include.scripts.{}.process_currency_data".format(module)
-            ) as process:
-                function()
-                process.assert_called_once_with(currency)
-
-    def test_processes_each_currency_using_its_existing_tables(self):
-        quotes = pd.DataFrame({
-            "id": [1],
-            "cotacao_compra": [5.0],
-            "cotacao_venda": [5.1],
-            "datahoracotacao": [pd.Timestamp("2022-01-03 12:00:00")],
-            "tipoboletim": ["Fechamento"],
-        })
-        for currency, bronze, silver in (
-            ("USD", "bronze_dol_cambio", "silver_dol_cambio"),
-            ("EUR", "bronze_euro_cambio", "silver_euro_cambio"),
-        ):
-            with self.subTest(currency=currency), \
-                    patch("include.scripts.processamento_moeda._database_engine") as make_engine, \
-                    patch("include.scripts.processamento_moeda.pd.read_sql", return_value=quotes) as read_sql, \
-                    patch("sqlalchemy.MetaData.create_all"):
-                engine = make_engine.return_value
-                connection = engine.begin.return_value.__enter__.return_value
-                process_currency_data(currency)
-                self.assertIn(bronze, str(read_sql.call_args.args[0]))
-                self.assertEqual(connection.execute.call_count, 2)
-                self.assertIn(silver, str(connection.execute.call_args.args[0]))
-                engine.dispose.assert_called_once()
+    def test_bulletin_normalization_and_invalid_value(self):
+        self.assertEqual(normalize_bulletin(" Fechamento "), "FECHAMENTO")
+        for value in (None, "", "  "):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_bulletin(value)
 
 
 @unittest.skipUnless(os.getenv("RUN_POSTGRES_TESTS") == "1", "PostgreSQL integration disabled")
 class PostgresProcessingTests(unittest.TestCase):
-    def test_processing_is_repeatable_and_keeps_currencies_separate(self):
+    def test_consolidation_repeatability_and_missing_bronze(self):
+        from include.scripts.dimensao_bulletin import process_bronze_bulletins, process_bulletin_data
+        from include.scripts.dimensao_currency import process_currency_type_data
+        from include.scripts.processamento_gold import process_gold_data
+        from include.scripts.processamento_moeda import process_silver_data
+        from include.scripts.variacoes_cambio import joins_cambio
+
         schema = "test_currency_{}".format(uuid.uuid4().hex)
-        admin_engine = _database_engine()
+        admin = _database_engine()
         engine = _database_engine()
         try:
-            with admin_engine.begin() as connection:
+            with admin.begin() as connection:
                 connection.execute(sa.schema.CreateSchema(schema))
 
             @sa.event.listens_for(engine, "connect")
             def set_schema(dbapi_connection, connection_record):
-                previous_autocommit = dbapi_connection.autocommit
+                previous = dbapi_connection.autocommit
                 dbapi_connection.autocommit = True
                 try:
                     with dbapi_connection.cursor() as cursor:
                         cursor.execute('SET search_path TO "{}"'.format(schema))
                 finally:
-                    dbapi_connection.autocommit = previous_autocommit
+                    dbapi_connection.autocommit = previous
 
-            metadata = sa.MetaData()
-            bronze_tables = {}
-            for name in ("bronze_dol_cambio", "bronze_euro_cambio"):
-                bronze_tables[name] = sa.Table(
-                    name, metadata,
+            meta = sa.MetaData()
+            tables = {}
+            for name in list(TABLES_BY_CURRENCY.values())[:2]:
+                tables[name] = sa.Table(
+                    name, meta,
                     sa.Column("id", sa.Integer, primary_key=True),
                     sa.Column("cotacao_compra", sa.Numeric(10, 4), nullable=False),
                     sa.Column("cotacao_venda", sa.Numeric(10, 4), nullable=False),
                     sa.Column("datahoracotacao", sa.DateTime, nullable=False, unique=True),
-                    sa.Column("tipoboletim", sa.String(50)),
+                    sa.Column("tipoboletim", sa.String(50), nullable=False),
                 )
-            metadata.create_all(engine)
+            meta.create_all(engine)
             with engine.begin() as connection:
-                for index, table in enumerate(bronze_tables.values()):
+                for index, table in enumerate(tables.values()):
                     connection.execute(table.insert(), [
                         {"id": 1, "cotacao_compra": 5 + index, "cotacao_venda": 6 + index,
-                         "datahoracotacao": pd.Timestamp("2022-01-03"), "tipoboletim": "Abertura"},
+                         "datahoracotacao": pd.Timestamp("2022-01-03 12:00:00.123"),
+                         "tipoboletim": "Abertura"},
                         {"id": 2, "cotacao_compra": 6 + index, "cotacao_venda": 7 + index,
-                         "datahoracotacao": pd.Timestamp("2022-01-04"), "tipoboletim": "Fechamento"},
+                         "datahoracotacao": pd.Timestamp("2022-01-04"),
+                         "tipoboletim": "Intermediário"},
                     ])
 
-            with patch("include.scripts.processamento_moeda._database_engine", return_value=engine):
-                process_currency_data("USD")
-                process_currency_data("EUR")
+            modules = ("dimensao_bulletin", "dimensao_currency", "processamento_moeda", "processamento_gold")
+            patches = [patch("include.scripts.{}._database_engine".format(module), return_value=engine)
+                       for module in modules]
+            for item in patches:
+                item.start()
+            try:
+                for code in TABLES_BY_CURRENCY:
+                    process_currency_type_data(code)
+                for name in ("Abertura", "Fechamento"):
+                    process_bulletin_data(name)
+                process_bronze_bulletins()
+                process_silver_data()
+                process_gold_data()
                 with engine.begin() as connection:
-                    connection.execute(bronze_tables["bronze_dol_cambio"].update().where(
-                        bronze_tables["bronze_dol_cambio"].c.id == 2
-                    ).values(cotacao_compra=7))
-                process_currency_data("USD")
-
-            with engine.connect() as connection:
-                dollar = connection.execute(sa.text(
-                    "SELECT cotacao_compra, variacao_compra FROM silver_dol_cambio ORDER BY id"
-                )).fetchall()
-                euro = connection.execute(sa.text(
-                    "SELECT cotacao_compra, variacao_compra FROM silver_euro_cambio ORDER BY id"
-                )).fetchall()
-            self.assertEqual([(float(row[0]), float(row[1])) for row in dollar], [(5.0, 0.0), (7.0, 2.0)])
-            self.assertEqual([(float(row[0]), float(row[1])) for row in euro], [(6.0, 0.0), (7.0, 1.0)])
+                    connection.execute(sa.text(
+                        "ALTER TABLE gold_cambio "
+                        "ADD COLUMN currency_code VARCHAR(10) NOT NULL DEFAULT 'USD', "
+                        "ADD COLUMN currency_name VARCHAR(100) NOT NULL DEFAULT 'name', "
+                        "ADD COLUMN bulletin_type VARCHAR(50) NOT NULL DEFAULT 'type'"
+                    ))
+                gbp = sa.Table(
+                    TABLES_BY_CURRENCY["GBP"], sa.MetaData(),
+                    sa.Column("id", sa.Integer, primary_key=True),
+                    sa.Column("cotacao_compra", sa.Numeric(10, 4), nullable=False),
+                    sa.Column("cotacao_venda", sa.Numeric(10, 4), nullable=False),
+                    sa.Column("datahoracotacao", sa.DateTime, nullable=False, unique=True),
+                    sa.Column("tipoboletim", sa.String(50), nullable=False),
+                )
+                gbp.create(engine)
+                with engine.begin() as connection:
+                    connection.execute(gbp.insert(), {
+                        "id": 1, "cotacao_compra": 8, "cotacao_venda": 9,
+                        "datahoracotacao": pd.Timestamp("2022-01-03 12:00:00.123"),
+                        "tipoboletim": "Abertura",
+                    })
+                    connection.execute(tables["bronze_dol_cambio"].update().where(
+                        tables["bronze_dol_cambio"].c.id == 2
+                    ).values(cotacao_compra=7, tipoboletim="Fechamento"))
+                process_silver_data()
+                process_gold_data()
+                process_gold_data()
+                with patch("include.scripts.variacoes_cambio.engine", engine):
+                    joins_cambio()
+                with engine.connect() as connection:
+                    rows = connection.execute(sa.text(
+                        "SELECT c.currency_code, b.bulletin_type, g.cotacao_compra, "
+                        "g.variacao_compra, g.hora_publicacao FROM gold_cambio g "
+                        "JOIN currency_dimension c ON c.currency_code_id = g.currency_code_id "
+                        "JOIN bulletin_dimension b ON b.bulletin_id = g.bulletin_id "
+                        "ORDER BY c.currency_code, g.data_publicacao"
+                    )).all()
+                    gold_columns = {column["name"] for column in
+                                    sa.inspect(connection).get_columns("gold_cambio")}
+                    silver_count = connection.execute(sa.text("SELECT count(*) FROM silver_cambio")).scalar_one()
+                    comparison_count = connection.execute(sa.text("SELECT count(*) FROM cambio_eur_usd")).scalar_one()
+                self.assertEqual(silver_count, 5)
+                self.assertEqual(len(rows), 5)
+                self.assertEqual(comparison_count, 1)
+                self.assertTrue({"currency_code", "currency_name", "bulletin_type"}.isdisjoint(gold_columns))
+                self.assertEqual([(r[0], float(r[2]), float(r[3])) for r in rows],
+                                 [("EUR", 6.0, 0.0), ("EUR", 7.0, 1.0),
+                                  ("GBP", 8.0, 0.0),
+                                  ("USD", 5.0, 0.0), ("USD", 7.0, 2.0)])
+                self.assertEqual(rows[1][1], "INTERMEDIÁRIO")
+                self.assertEqual(rows[4][1], "FECHAMENTO")
+                self.assertEqual(rows[0][4].microsecond, 123000)
+            finally:
+                for item in reversed(patches):
+                    item.stop()
         finally:
             engine.dispose()
-            with admin_engine.begin() as connection:
+            with admin.begin() as connection:
                 connection.execute(sa.schema.DropSchema(schema, cascade=True, if_exists=True))
-            admin_engine.dispose()
-
-
-if __name__ == "__main__":
-    unittest.main()
+            admin.dispose()
