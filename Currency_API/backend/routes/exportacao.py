@@ -1,5 +1,4 @@
 from io import BytesIO
-from typing import Dict
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
@@ -11,27 +10,23 @@ from backend.database.connection import get_engine
 
 router = APIRouter(prefix="/api/exportacoes", tags=["exportacoes"])
 
-TABELAS_GOLD: Dict[str, str] = {
-    "USD": "gold_dol_cambio",
-    "EUR": "gold_euro_cambio",
-    "GBP": "gold_libra_cambio",
-}
-
-
 @router.get("/gold")
 def exportar_gold(
     moeda: str = Query(..., regex="^(USD|EUR|GBP)$"),
     formato: str = Query("csv", regex="^(csv|xlsx)$"),
 ):
-    table_name = TABELAS_GOLD[moeda]
     query = text(
-        "SELECT * FROM public.{} "
-        "ORDER BY data_publicacao, hora_publicacao".format(table_name)
+        "SELECT g.*, c.currency_code, c.currency_name, b.bulletin_type "
+        "FROM public.gold_cambio g "
+        "JOIN public.currency_dimension c ON c.currency_code_id = g.currency_code_id "
+        "JOIN public.bulletin_dimension b ON b.bulletin_id = g.bulletin_id "
+        "WHERE c.currency_code = :moeda "
+        "ORDER BY g.data_publicacao, g.hora_publicacao"
     )
 
     try:
         with get_engine().connect() as connection:
-            dataframe = pd.read_sql_query(query, connection)
+            dataframe = pd.read_sql_query(query, connection, params={"moeda": moeda})
     except (RuntimeError, SQLAlchemyError) as exc:
         raise HTTPException(
             status_code=503,
