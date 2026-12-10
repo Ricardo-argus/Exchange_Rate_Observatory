@@ -2,21 +2,15 @@ version: 2
 
 sources:
   - name: silver 
-    database: airflowproj   
+    database: "{{ env_var('POSTGRES_DB') }}"
     schema: public               
     tables: 
-      - name: silver_dol_cambio
-        description: "currency calculated with percentages and variations of vendas and compra trades"
-        columns:
-          - name: variacao_pct_venda
-            description: "variation of percentage of all currency trade market"
-      - name: silver_euro_cambio
-        description: "currency calculated with selling euro rate"
-        columns:
-          - name: cotacao_venda
-            description: "value of euro selling rate by date"
+      - name: silver_cambio
+        description: "Consolidated currency quotations and variations"
+      - name: currency_dimension
+        description: "Currency codes and names"
   - name: gold
-    database: airflowproj   
+    database: "{{ env_var('POSTGRES_DB') }}"
     schema: public               
     tables: 
       - name: cambio_eur_usd
