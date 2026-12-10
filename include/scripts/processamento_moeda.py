@@ -3,73 +3,103 @@ import logging
 import pandas as pd
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+
+from include.scripts.dimensao_bulletin import bulletin_dimension, normalize_bulletin
+from include.scripts.dimensao_currency import currency_dimension
 from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
 
 
 logger = logging.getLogger(__name__)
-
-SILVER_TABLES_BY_CURRENCY = {
-    "USD": "silver_dol_cambio",
-    "EUR": "silver_euro_cambio",
-    "GBP": "silver_libra_cambio",
-}
+metadata = sa.MetaData()
+currency_dimension.to_metadata(metadata)
+bulletin_dimension.to_metadata(metadata)
+silver = sa.Table(
+    "silver_cambio", metadata,
+    sa.Column("id", sa.Integer, primary_key=True),
+    sa.Column("currency_code_id", sa.Integer,
+              sa.ForeignKey("currency_dimension.currency_code_id"), nullable=False),
+    sa.Column("bulletin_id", sa.Integer,
+              sa.ForeignKey("bulletin_dimension.bulletin_id"), nullable=False),
+    sa.Column("datahoracotacao", sa.TIMESTAMP, nullable=False),
+    sa.Column("cotacao_compra", sa.Numeric(10, 4), nullable=False),
+    sa.Column("cotacao_venda", sa.Numeric(10, 4), nullable=False),
+    sa.Column("variacao_compra", sa.Numeric(10, 4)),
+    sa.Column("variacao_venda", sa.Numeric(10, 4)),
+    sa.Column("variacao_pct_compra", sa.Numeric(10, 4)),
+    sa.Column("variacao_pct_venda", sa.Numeric(10, 4)),
+    sa.UniqueConstraint("currency_code_id", "bulletin_id", "datahoracotacao",
+                        name="uq_silver_cambio_moeda_boletim_data"),
+)
 
 
 def _calculate_variations(quotes):
     quotes = quotes.copy()
     for kind in ("venda", "compra"):
         column = quotes["cotacao_{}".format(kind)]
-        quotes["variacao_{}".format(kind)] = (column - column.shift(1)).round(2)
-        quotes["variacao_pct_{}".format(kind)] = (column.pct_change() * 100).round(2)
+        previous = column.shift(1)
+        quotes["variacao_{}".format(kind)] = (column - previous).round(2)
+        quotes["variacao_pct_{}".format(kind)] = (
+            (column - previous) / previous.where(previous != 0) * 100
+        ).round(2)
     return quotes.fillna(0)
 
 
-def process_currency_data(currency):
-    if currency not in TABLES_BY_CURRENCY or currency not in SILVER_TABLES_BY_CURRENCY:
-        raise ValueError("Moeda não suportada pelo pipeline: {}".format(currency))
-
-    metadata = sa.MetaData()
-    silver = sa.Table(
-        SILVER_TABLES_BY_CURRENCY[currency],
-        metadata,
-        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
-        sa.Column("cotacao_compra", sa.Numeric(10, 4), nullable=False),
-        sa.Column("cotacao_venda", sa.Numeric(10, 4), nullable=False),
-        sa.Column("datahoracotacao", sa.TIMESTAMP, nullable=False, unique=True),
-        sa.Column("variacao_venda", sa.Numeric(10, 4)),
-        sa.Column("variacao_compra", sa.Numeric(10, 4)),
-        sa.Column("variacao_pct_venda", sa.Numeric(10, 4)),
-        sa.Column("variacao_pct_compra", sa.Numeric(10, 4)),
-        sa.Column("tipoboletim", sa.String(50)),
-    )
-
+def process_silver_data():
     engine = _database_engine()
     try:
-        with engine.connect() as connection:
-            quotes = pd.read_sql(
-                sa.text("SELECT * FROM {} ORDER BY datahoracotacao".format(
-                    TABLES_BY_CURRENCY[currency]
-                )),
-                connection,
-            )
-        rows = _calculate_variations(quotes).to_dict(orient="records")
-        metadata.create_all(engine)
+        silver.create(engine, checkfirst=True)
+        inspector = sa.inspect(engine)
         with engine.begin() as connection:
-            connection.execute(silver.delete())
-            if rows:
-                statement = insert(silver).values(rows)
-                statement = statement.on_conflict_do_update(
-                    index_elements=["datahoracotacao"],
-                    set_={
-                        column: getattr(statement.excluded, column)
-                        for column in (
-                            "cotacao_compra", "cotacao_venda", "tipoboletim",
-                            "variacao_venda", "variacao_compra",
-                            "variacao_pct_venda", "variacao_pct_compra",
-                        )
-                    },
-                )
-                connection.execute(statement)
-        logger.info("Processadas %d cotações de %s na camada Silver", len(rows), currency)
+            currencies = dict(connection.execute(sa.select(
+                currency_dimension.c.currency_code, currency_dimension.c.currency_code_id
+            )).all())
+            bulletins = dict(connection.execute(sa.select(
+                bulletin_dimension.c.bulletin_type, bulletin_dimension.c.bulletin_id
+            )).all())
+            for code, table_name in TABLES_BY_CURRENCY.items():
+                if not inspector.has_table(table_name):
+                    logger.info("Tabela Bronze %s ainda não existe", table_name)
+                    continue
+                if code not in currencies:
+                    raise ValueError("Moeda ausente da dimensão: {}".format(code))
+                bronze = sa.Table(table_name, sa.MetaData(), autoload_with=connection)
+                quotes = pd.read_sql(sa.select(
+                    bronze.c.cotacao_compra, bronze.c.cotacao_venda,
+                    bronze.c.datahoracotacao, bronze.c.tipoboletim,
+                ).order_by(bronze.c.datahoracotacao, bronze.c.tipoboletim), connection)
+                if quotes.empty:
+                    connection.execute(silver.delete().where(
+                        silver.c.currency_code_id == currencies[code]
+                    ))
+                    continue
+                quotes["tipoboletim"] = quotes["tipoboletim"].map(normalize_bulletin)
+                missing = set(quotes["tipoboletim"]) - set(bulletins)
+                if missing:
+                    raise ValueError("Boletins ausentes da dimensão: {}".format(sorted(missing)))
+                quotes = _calculate_variations(quotes)
+                quotes["currency_code_id"] = currencies[code]
+                quotes["bulletin_id"] = quotes.pop("tipoboletim").map(bulletins)
+                rows = quotes.to_dict(orient="records")
+                current_keys = {(row["bulletin_id"], row["datahoracotacao"]) for row in rows}
+                existing = connection.execute(sa.select(
+                    silver.c.id, silver.c.bulletin_id, silver.c.datahoracotacao
+                ).where(silver.c.currency_code_id == currencies[code]))
+                obsolete = [row.id for row in existing
+                            if (row.bulletin_id, row.datahoracotacao) not in current_keys]
+                for start in range(0, len(obsolete), 500):
+                    connection.execute(silver.delete().where(
+                        silver.c.id.in_(obsolete[start:start + 500])
+                    ))
+                for start in range(0, len(rows), 500):
+                    statement = insert(silver).values(rows[start:start + 500])
+                    statement = statement.on_conflict_do_update(
+                        index_elements=["currency_code_id", "bulletin_id", "datahoracotacao"],
+                        set_={column: getattr(statement.excluded, column) for column in (
+                            "cotacao_compra", "cotacao_venda", "variacao_compra",
+                            "variacao_venda", "variacao_pct_compra", "variacao_pct_venda",
+                        )},
+                    )
+                    connection.execute(statement)
+                logger.info("Processadas %d cotações de %s na Silver", len(rows), code)
     finally:
         engine.dispose()
