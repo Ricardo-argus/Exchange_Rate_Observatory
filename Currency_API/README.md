@@ -4,13 +4,13 @@ Aplicação web para iniciar os pipelines cambiais do Airflow, acompanhar execu�
 
 ## Páginas
 
-- **Pipeline (`/`)**: seleciona USD e/ou EUR, datas (a partir de 01/01/2022) e boletim; envia uma execução da DAG `monitoramento_cambial`.
+- **Pipeline (`/`)**: seleciona USD, EUR e/ou GBP, datas (a partir de 01/01/2022) e boletim; envia uma execução da DAG `monitoramento_cambial`.
 - **Execuções (`/historico`)**: consulta os estados e parâmetros recentes da DAG no Airflow e oferece link para seus detalhes.
-- **Exportação (`/exportacao`)**: baixa `gold_dol_cambio` ou `gold_euro_cambio` em CSV ou XLSX.
+- **Exportação (`/exportacao`)**: baixa os dados de `gold_cambio` filtrados por moeda em CSV ou XLSX.
 
 As três páginas compartilham uma identidade visual azul/navy, navegação em cápsulas e layouts responsivos. Os formulários, botões e endpoints permanecem os mesmos. Com os containers ativos, alterações de HTML/CSS aparecem ao atualizar o navegador; use `Ctrl+F5` se os estilos estiverem em cache.
 
-Os pipelines implementados atualmente processam apenas USD e EUR. A seleção de uma moeda executa ingestão, Silver e Gold dessa moeda. O join USD/EUR, os modelos dbt e a DAG de gráficos são executados quando ambas são selecionadas.
+O pipeline processa USD, EUR e GBP. Silver e Gold consolidadas incluem todos os dados Bronze acumulados. O join USD/EUR, os modelos dbt e a DAG de gráficos são executados quando USD e EUR são selecionados.
 
 ## Inicialização com Docker Compose
 
@@ -56,4 +56,4 @@ O serviço consulta a PTAX em lote, cria a tabela Bronze correspondente durante 
 
 Os horários da PTAX são interpretados com `strptime`, preservando frações de segundo de uma a seis casas decimais, inclusive no Python 3.8 da imagem Airflow. Valide esse parser no container, sem instalar dependências adicionais, com `docker compose exec -T airflow-scheduler python -m unittest discover -s include/test/pytest -p pytest1.py -v`.
 
-O seletor ainda não aceita moedas arbitrárias: a DAG, as tabelas Bronze/Silver/Gold e os modelos dbt atuais estão definidos separadamente para USD e EUR. O modelo dimensão/fato multi-moeda e relatórios PDF seguem como evolução futura.
+O seletor ainda não aceita moedas arbitrárias: novas moedas precisam ser configuradas na ingestão, na dimensão e na aplicação. Relatórios PDF seguem como evolução futura.
