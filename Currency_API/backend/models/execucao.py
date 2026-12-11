@@ -52,6 +52,6 @@ class PipelineRequest(BaseModel):
     @validator("bulletin")
     def validar_boletim(cls, bulletin):
         
-        if bulletin not in {"TODOS", "Abertura", "Fechamento"}:
+        if bulletin not in {"TODOS", "Abertura", "Fechamento", "Intermediário"}:
             raise ValueError("Tipo de boletim inválido.")
         return bulletin

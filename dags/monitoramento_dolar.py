@@ -62,7 +62,7 @@ with DAG(
         bulletin_tasks = [
             PythonOperator(task_id="bulletin_{}".format(name.lower()),
                            python_callable=process_bulletin_data, op_args=[name])
-            for name in ("Abertura", "Fechamento")
+            for name in ("Abertura", "Fechamento", "Intermediário")
         ]
         bronze_bulletins = PythonOperator(
             task_id="bulletins_bronze", python_callable=process_bronze_bulletins
