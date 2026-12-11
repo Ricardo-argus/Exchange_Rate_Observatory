@@ -12,7 +12,7 @@ TABLES_BY_CURRENCY = {
     "EUR": "bronze_euro_cambio",
     "GBP": "bronze_libra_cambio",
 }
-ALLOWED_BULLETINS = {"TODOS", "Abertura", "Fechamento"}
+ALLOWED_BULLETINS = {"TODOS", "Abertura", "Fechamento", "Intermediário"}
 
 
 def _database_engine():
