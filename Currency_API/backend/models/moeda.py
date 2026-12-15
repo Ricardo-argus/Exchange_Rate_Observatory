@@ -7,4 +7,4 @@ MOEDAS_DISPONIVEIS: List[Dict[str, str]] = [
     {"codigo": "GBP", "nome": "Libra Esterlina"},
 ]
 
-BOLETINS_DISPONIVEIS: List[str] = ["TODOS", "Abertura", "Fechamento"]
+BOLETINS_DISPONIVEIS: List[str] = ["TODOS", "Abertura", "Fechamento", "Intermediário"]
