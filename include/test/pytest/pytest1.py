@@ -1,9 +1,8 @@
 from datetime import datetime
 import unittest
-
 from include.scripts.ingestao_moeda import _parse_quote_timestamp
 
-
+# Unit tests for parsing PTAX timestamps
 class PtaxTimestampTests(unittest.TestCase):
     def test_parse_ptax_timestamp(self):
         cases = [
@@ -20,7 +19,7 @@ class PtaxTimestampTests(unittest.TestCase):
                     datetime(2022, 1, 3, 12, 9, 19, microseconds),
                 )
 
-
+    # Additional tests for edge cases can be added here
     def test_reject_invalid_ptax_timestamp(self):
         for timestamp in [
             "invalid",

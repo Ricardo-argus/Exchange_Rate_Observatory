@@ -1,1 +1,1 @@
-{{ check_duplicates(source('silver','silver_dol_cambio'), ['id', 'datahoracotacao']) }}
+{{ check_duplicates(source('silver','silver_cambio'), ['currency_code_id', 'bulletin_id', 'datahoracotacao']) }}

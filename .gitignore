@@ -1,1 +1,3 @@
 .env
+dbt_project/target
+config/airflow_settings.yaml
