@@ -21,10 +21,14 @@ def _run_conf(context):
 
 # Function to ingest currency data for a specific currency if selected in the DAG run configuration
 def _ingest(currency, **context):
+
     conf = _run_conf(context)
+
     if currency not in conf.get("currencies", list(TABLES_BY_CURRENCY)):
         raise AirflowSkipException("{} não selecionada para esta execução".format(currency))
+    
     today = date.today().isoformat()
+
     return ingest_currency_data(
         currency, start_date=conf.get("start_date", today),
         end_date=conf.get("end_date", today), bulletin=conf.get("bulletin", "TODOS"),
@@ -32,9 +36,11 @@ def _ingest(currency, **context):
 
 # Function to join selected currencies for exchange rate comparison
 def join_selected_currencies(**context):
+
     currencies = set(_run_conf(context).get("currencies", list(TABLES_BY_CURRENCY)))
-    if not {"USD", "EUR"}.issubset(currencies):
-        raise AirflowSkipException("A comparação cambial requer USD e EUR.")
+
+    if not {"USD", "EUR", "GBP"}.issubset(currencies):
+        raise AirflowSkipException("A comparação cambial requer USD, EUR e GBP.")
     return joins_cambio()
 
 # DAG definition for monitoring exchange rates
@@ -45,6 +51,7 @@ with DAG(
     catchup=False,
     max_active_runs=1,
 ) as dag:
+    
     ingest_tasks = [
         PythonOperator(task_id="ingestao_{}".format(code.lower()),
                        python_callable=_ingest, op_kwargs={"currency": code})
