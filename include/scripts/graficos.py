@@ -6,13 +6,14 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 
-
+# database connection string and engine creation
 CONN_STR = (
     f"postgresql+psycopg2://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}"
     f"@{os.getenv('POSTGRES_HOST')}:{os.getenv('POSTGRES_PORT')}/{os.getenv('POSTGRES_DB')}"
 )
 engine = sa.create_engine(CONN_STR)
 
+# function to generate line and histogram graphs for exchange rates
 def graph_py(output_dir="/opt/airflow/output_charts"):
 
     os.makedirs(output_dir, exist_ok=True)
@@ -36,6 +37,7 @@ def graph_py(output_dir="/opt/airflow/output_charts"):
     plt.savefig(os.path.join(output_dir, "hist_variacao.png"))
     plt.close()
 
+# function to generate bar graphs for monthly average exchange rates
 def graph_sql(output_dir="/opt/airflow/output_charts"):
 
     os.makedirs(output_dir, exist_ok=True)
@@ -51,10 +53,10 @@ def graph_sql(output_dir="/opt/airflow/output_charts"):
     """
     exchange_rate_obj = pd.read_sql(query_sql, engine)
 
-    # Formata a coluna 'mes' para apenas Ano-Mês ou Mês/Ano
+    # Format the 'mes' column to display only Year-Month
     exchange_rate_obj["mes"] = pd.to_datetime(exchange_rate_obj["mes"]).dt.strftime("%Y-%m")
 
-    # Plota o gráfico (xlabel="" remove a legenda 'mes' do rodapé)
+    # Plot the bar graph for monthly average exchange rates
     ax = exchange_rate_obj.plot(x="mes", y=["media_dolar", "media_euro"], kind="bar", xlabel="")
     
     plt.title("Média mensal das cotações de venda (USD vs EUR)")

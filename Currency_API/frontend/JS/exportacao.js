@@ -1,6 +1,9 @@
+// Get references to the export form and message elements
 const exportForm = document.getElementById("export-form");
 const exportMessage = document.getElementById("export-message");
 
+
+// Handle export form submission and file download
 exportForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const currency = document.getElementById("export-currency").value;
@@ -14,6 +17,8 @@ exportForm.addEventListener("submit", async (event) => {
       const body = await response.json();
       throw new Error(body.detail || "Não foi possível gerar a exportação.");
     }
+
+    // Create a download link for the exported file and trigger the download
     const blob = await response.blob();
     const link = document.createElement("a");
     const downloadUrl = URL.createObjectURL(blob);

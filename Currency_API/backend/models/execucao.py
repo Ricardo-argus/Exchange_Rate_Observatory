@@ -1,23 +1,24 @@
 from datetime import date
 from typing import List
-
 from pydantic import BaseModel, validator
-
 from backend.models.moeda import MOEDAS_DISPONIVEIS
 
 
+# Pydantic model for handling pipeline execution requests
 class PipelineRequest(BaseModel):
     currencies: List[str]
     start_date: date
     end_date: date
     bulletin: str = "TODOS"
 
+    # Validator for the start date to ensure it is not before 01/01/2022
     @validator("start_date")
     def validar_inicio(cls, start_date):
         if start_date < date(2022, 1, 1):
             raise ValueError("A data inicial deve ser igual ou posterior a 01/01/2022.")
         return start_date
 
+    # Validator for the selected currencies to ensure they are valid and unique
     @validator("currencies")
     def validar_moedas(cls, currencies):
 
@@ -36,6 +37,7 @@ class PipelineRequest(BaseModel):
         
         return currencies
 
+    # Validator for the end date to ensure it is not before the start date and not in the future
     @validator("end_date")
     def validar_periodo(cls, end_date, values):
 
@@ -49,6 +51,7 @@ class PipelineRequest(BaseModel):
         
         return end_date
 
+    # Validator for the bulletin type to ensure it is one of the allowed values
     @validator("bulletin")
     def validar_boletim(cls, bulletin):
         

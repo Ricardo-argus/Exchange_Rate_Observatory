@@ -1,11 +1,9 @@
 from datetime import datetime, timezone
-
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
-
 from include.scripts.ingestao_moeda import _database_engine
 
-
+# create currency dimension table metadata
 metadata = sa.MetaData()
 currency_dimension = sa.Table(
     "currency_dimension", metadata,
@@ -18,6 +16,7 @@ currency_dimension = sa.Table(
               default=lambda: datetime.now(timezone.utc)),
 )
 
+# mapping of currency codes to their names
 CURRENCY_NAMES = {
     "USD": "Dólar Americano",
     "EUR": "Euro",
@@ -25,6 +24,7 @@ CURRENCY_NAMES = {
 }
 
 
+# get currency dimension by code
 def get_currency_dimension(currency_code):
     engine = _database_engine()
     try:
@@ -38,7 +38,7 @@ def get_currency_dimension(currency_code):
     finally:
         engine.dispose()
 
-
+# upsert currency dimension by code
 def upsert_currency(currency_code, currency_name):
     engine = _database_engine()
     try:
@@ -57,6 +57,7 @@ def upsert_currency(currency_code, currency_name):
         engine.dispose()
 
 
+# process a single currency type
 def process_currency_type_data(currency_code):
     currency_code = currency_code.upper()
     if currency_code not in CURRENCY_NAMES:

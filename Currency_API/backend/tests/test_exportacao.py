@@ -1,11 +1,9 @@
 import unittest
 from unittest.mock import patch
-
 import pandas as pd
-
 from backend.routes.exportacao import exportar_gold
 
-
+# Tests for the exportacao route, specifically the exportar_gold function
 class ExportacaoTests(unittest.TestCase):
     def test_exports_selected_currency_from_consolidated_gold(self):
         for currency in ("USD", "EUR", "GBP"):

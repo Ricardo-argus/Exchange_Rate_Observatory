@@ -1,18 +1,18 @@
 import os
 from typing import Any, Dict
 from uuid import uuid4
-
 import requests
 from requests.auth import HTTPBasicAuth
 
-
+# Service class for interacting with the Airflow API to manage pipeline executions
 class AirflowServiceError(RuntimeError):
     pass
 
-
+# Class representing the Airflow service for triggering and listing pipeline runs
 class AirflowService:
     dag_id = "monitoramento_cambial"
 
+    # Initialize the Airflow service with API credentials and base URL
     def __init__(self):
         self.base_url = os.getenv("AIRFLOW_API_URL", "http://localhost:8080").rstrip("/")
         self.username = os.getenv("AIRFLOW_API_USER")
@@ -23,6 +23,7 @@ class AirflowService:
             )
         self.auth = HTTPBasicAuth(self.username, self.password)
 
+    # Internal method for making HTTP requests to the Airflow API
     def _request(self, method: str, path: str, **kwargs) -> Dict[str, Any]:
         try:
             response = requests.request(
@@ -45,6 +46,7 @@ class AirflowService:
                 "A API do Airflow retornou uma resposta inválida."
             ) from exc
 
+    # Trigger a new pipeline run with the specified configuration
     def trigger(self, conf: Dict[str, Any]) -> Dict[str, Any]:
         payload = {
             "dag_run_id": "web__" + uuid4().hex,
@@ -56,6 +58,7 @@ class AirflowService:
             json=payload,
         )
 
+    # List historical pipeline runs with an optional limit
     def list_runs(self, limit: int = 50) -> Dict[str, Any]:
         return self._request(
             "GET",
@@ -63,9 +66,10 @@ class AirflowService:
             params={"limit": limit, "order_by": "-execution_date"},
         )
 
+    # Get the web URL for accessing the Airflow UI
     def get_web_url(self) -> str:
         return os.getenv("AIRFLOW_WEB_URL", "http://localhost:8080").rstrip("/")
 
-
+# Factory function for creating an instance of the Airflow service
 def create_airflow_service() -> AirflowService:
     return AirflowService()

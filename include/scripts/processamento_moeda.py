@@ -1,18 +1,21 @@
 import logging
-
 import pandas as pd
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
-
 from include.scripts.dimensao_bulletin import bulletin_dimension, normalize_bulletin
 from include.scripts.dimensao_currency import currency_dimension
 from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
 
-
+# Logger for the module
 logger = logging.getLogger(__name__)
+
+# Metadata including currency and bulletin dimensions and the silver exchange rate table
 metadata = sa.MetaData()
+
 currency_dimension.to_metadata(metadata)
 bulletin_dimension.to_metadata(metadata)
+
+# Define the silver exchange rate table with its columns and constraints
 silver = sa.Table(
     "silver_cambio", metadata,
     sa.Column("id", sa.Integer, primary_key=True),
@@ -31,7 +34,7 @@ silver = sa.Table(
                         name="uq_silver_cambio_moeda_boletim_data"),
 )
 
-
+# Function to calculate variations in silver exchange rates
 def _calculate_variations(quotes):
     quotes = quotes.copy()
     for kind in ("venda", "compra"):
@@ -44,52 +47,79 @@ def _calculate_variations(quotes):
     return quotes.fillna(0)
 
 
+# Function to process and insert silver exchange rate data into the database
 def process_silver_data():
     engine = _database_engine()
     try:
         silver.create(engine, checkfirst=True)
         inspector = sa.inspect(engine)
+
+
         with engine.begin() as connection:
             currencies = dict(connection.execute(sa.select(
                 currency_dimension.c.currency_code, currency_dimension.c.currency_code_id
             )).all())
+
+            # Retrieve bulletin types and their corresponding IDs from the database
             bulletins = dict(connection.execute(sa.select(
                 bulletin_dimension.c.bulletin_type, bulletin_dimension.c.bulletin_id
             )).all())
+
+            # Process each currency and its corresponding bronze table for silver exchange rates
             for code, table_name in TABLES_BY_CURRENCY.items():
                 if not inspector.has_table(table_name):
                     logger.info("Tabela Bronze %s ainda não existe", table_name)
                     continue
                 if code not in currencies:
                     raise ValueError("Moeda ausente da dimensão: {}".format(code))
+
+                # Load the bronze table for the current currency
                 bronze = sa.Table(table_name, sa.MetaData(), autoload_with=connection)
+
+                # Read the silver exchange rate quotes from the bronze table
                 quotes = pd.read_sql(sa.select(
                     bronze.c.cotacao_compra, bronze.c.cotacao_venda,
                     bronze.c.datahoracotacao, bronze.c.tipoboletim,
                 ).order_by(bronze.c.datahoracotacao, bronze.c.tipoboletim), connection)
+
+                # If no quotes are found, delete existing silver records for this currency and continue
                 if quotes.empty:
                     connection.execute(silver.delete().where(
                         silver.c.currency_code_id == currencies[code]
                     ))
                     continue
+
+                # Normalize the bulletin type and check for missing bulletins in the dimension table
                 quotes["tipoboletim"] = quotes["tipoboletim"].map(normalize_bulletin)
+
+                # Identify any bulletin types in the quotes that are missing from the dimension table
                 missing = set(quotes["tipoboletim"]) - set(bulletins)
                 if missing:
                     raise ValueError("Boletins ausentes da dimensão: {}".format(sorted(missing)))
+
+                # Calculate variations in the exchange rate quotes before inserting into the silver table
                 quotes = _calculate_variations(quotes)
                 quotes["currency_code_id"] = currencies[code]
                 quotes["bulletin_id"] = quotes.pop("tipoboletim").map(bulletins)
+
+                # Convert the quotes DataFrame to a list of dictionaries for insertion into the database
                 rows = quotes.to_dict(orient="records")
+
+                # Determine which existing silver records are obsolete and need to be deleted
                 current_keys = {(row["bulletin_id"], row["datahoracotacao"]) for row in rows}
                 existing = connection.execute(sa.select(
                     silver.c.id, silver.c.bulletin_id, silver.c.datahoracotacao
                 ).where(silver.c.currency_code_id == currencies[code]))
                 obsolete = [row.id for row in existing
                             if (row.bulletin_id, row.datahoracotacao) not in current_keys]
+
+                # Delete obsolete silver records in batches of 500
                 for start in range(0, len(obsolete), 500):
                     connection.execute(silver.delete().where(
                         silver.c.id.in_(obsolete[start:start + 500])
                     ))
+                    
+                # Insert or update silver records in batches of 500
                 for start in range(0, len(rows), 500):
                     statement = insert(silver).values(rows[start:start + 500])
                     statement = statement.on_conflict_do_update(

@@ -5,7 +5,7 @@ from datetime import datetime
 from include.scripts.graficos import graph_py, graph_sql
 
 
-
+# DAG for generating graphs using Python and SQL scripts
 with DAG(
     dag_id = 'graficos_dag',
     start_date=datetime(2024,1,1),

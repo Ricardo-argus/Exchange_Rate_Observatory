@@ -1,10 +1,8 @@
 import unittest
-
 from fastapi.testclient import TestClient
-
 from backend.main import app
 
-
+# Tests for frontend cache behavior, ensuring proper cache control headers and asset URL versioning
 class FrontendCacheTests(unittest.TestCase):
     def test_frontend_responses_require_revalidation(self):
         client = TestClient(app)
@@ -21,6 +19,7 @@ class FrontendCacheTests(unittest.TestCase):
         self.assertEqual(cached.status_code, 304)
         self.assertEqual(cached.headers["cache-control"], "no-cache")
 
+    # Test that the frontend pipeline uses new asset URLs with versioning query parameters
     def test_pipeline_uses_new_asset_urls(self):
         response = TestClient(app).get("/")
         self.assertIn("/static/JS/cotacoes.js?v=currency-dropdown", response.text)

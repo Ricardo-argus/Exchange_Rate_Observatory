@@ -1,14 +1,14 @@
 from fastapi import APIRouter, HTTPException
-
 from backend.models.execucao import PipelineRequest
 from backend.services.airflow_service import (
     AirflowServiceError,
     create_airflow_service,
 )
 
+# Router for handling pipeline execution requests via Airflow
 router = APIRouter(prefix="/api/pipelines", tags=["pipelines"])
 
-
+# Endpoint for triggering the execution of the exchange rate monitoring pipeline
 @router.post("/executar", status_code=202)
 def executar_pipeline(request: PipelineRequest):
     conf = request.dict()

@@ -1,11 +1,9 @@
 from datetime import datetime, timezone
-
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
-
 from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
 
-
+# create bulletin dimension table metadata
 metadata = sa.MetaData()
 bulletin_dimension = sa.Table(
     "bulletin_dimension", metadata,
@@ -17,13 +15,13 @@ bulletin_dimension = sa.Table(
               default=lambda: datetime.now(timezone.utc)),
 )
 
-
+# normalize bulletin type for consistent storage and comparison
 def normalize_bulletin(value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Tipo de boletim não informado.")
     return value.strip().upper()
 
-
+# get bulletin dimension by type
 def get_bulletin_dimension(bulletin_type):
     bulletin_type = normalize_bulletin(bulletin_type)
     engine = _database_engine()
@@ -38,7 +36,7 @@ def get_bulletin_dimension(bulletin_type):
     finally:
         engine.dispose()
 
-
+# upsert bulletin dimension by type
 def upsert_bulletin(bulletin_type):
     bulletin_type = normalize_bulletin(bulletin_type)
     engine = _database_engine()
@@ -54,11 +52,12 @@ def upsert_bulletin(bulletin_type):
     finally:
         engine.dispose()
 
-
+# process a single bulletin type
 def process_bulletin_data(bulletin_type):
     return upsert_bulletin(bulletin_type)
 
 
+# process all bronze bulletins
 def process_bronze_bulletins():
     """Inclui também boletins intermediários retornados pela API PTAX."""
     engine = _database_engine()

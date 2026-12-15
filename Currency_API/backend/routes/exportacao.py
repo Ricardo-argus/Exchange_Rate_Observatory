@@ -1,15 +1,15 @@
 from io import BytesIO
-
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-
 from backend.database.connection import get_engine
 
+# Router for handling export requests for gold-level exchange rate data
 router = APIRouter(prefix="/api/exportacoes", tags=["exportacoes"])
 
+# Endpoint for exporting gold-level exchange rate data
 @router.get("/gold")
 def exportar_gold(moeda: str = Query(..., regex="^(USD|EUR|GBP)$"),formato: str = Query("csv", regex="^(csv|xlsx)$"),):
     query = text(
@@ -21,6 +21,7 @@ def exportar_gold(moeda: str = Query(..., regex="^(USD|EUR|GBP)$"),formato: str 
         "ORDER BY g.data_publicacao, g.hora_publicacao"
     )
 
+    # Execute the query and fetch the data into a Pandas DataFrame
     try:
         with get_engine().connect() as connection:
             dataframe = pd.read_sql_query(query, connection, params={"moeda": moeda})
@@ -30,7 +31,10 @@ def exportar_gold(moeda: str = Query(..., regex="^(USD|EUR|GBP)$"),formato: str 
             detail="Não foi possível consultar os dados Gold no PostgreSQL.",
         ) from exc
 
+    # Prepare the output buffer for the exported data
     output = BytesIO()
+
+    # Determine the export format and write the data accordingly
     if formato == "csv":
         dataframe.to_csv(output, index=False, encoding="utf-8-sig")
         media_type = "text/csv; charset=utf-8"
@@ -45,6 +49,7 @@ def exportar_gold(moeda: str = Query(..., regex="^(USD|EUR|GBP)$"),formato: str 
         extension = "xlsx"
     output.seek(0)
 
+    # Return the streaming response with the exported data
     return StreamingResponse(
         output,
         media_type=media_type,
