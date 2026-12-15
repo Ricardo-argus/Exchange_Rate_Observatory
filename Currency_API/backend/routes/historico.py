@@ -1,15 +1,15 @@
 from urllib.parse import quote
-
 from fastapi import APIRouter, HTTPException, Query
-
 from backend.services.airflow_service import (
     AirflowServiceError,
     create_airflow_service,
 )
 
+# Router for handling requests related to historical pipeline executions
 router = APIRouter(prefix="/api/execucoes", tags=["execucoes"])
 
 
+# Endpoint for listing historical pipeline executions
 @router.get("")
 def listar_execucoes(limit: int = Query(50, ge=1, le=100)):
     try:
@@ -19,7 +19,8 @@ def listar_execucoes(limit: int = Query(50, ge=1, le=100)):
         airflow_url = service.get_web_url()
     except AirflowServiceError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-
+    
+    # Construct the response with the list of historical executions
     return {
         "execucoes": [
             {

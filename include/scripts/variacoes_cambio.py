@@ -3,6 +3,7 @@ import pandas as pd
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
+# Database connection string for PostgreSQL
 CONN_STR = (
     f"postgresql+psycopg2://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}"
     f"@{os.getenv('POSTGRES_HOST')}:{os.getenv('POSTGRES_PORT')}/{os.getenv('POSTGRES_DB')}"
@@ -10,15 +11,23 @@ CONN_STR = (
 engine = sa.create_engine(CONN_STR)
 
 def joins_cambio():
-    # Lê os dados das tabelas Gold
-    gold_dol = pd.read_sql("SELECT * FROM public.gold_dol_cambio ORDER BY data_publicacao", engine)
-    gold_euro = pd.read_sql("SELECT * FROM public.gold_euro_cambio ORDER BY data_publicacao", engine)
 
-    # Deleta registros duplicados de boletim + data 
+    # Read gold exchange rate data for USD and EUR currencies from the database
+    with engine.connect() as connection:
+        query = sa.text(
+            "SELECT g.*, b.bulletin_type AS tipoboletim FROM gold_cambio g "
+            "JOIN currency_dimension c ON c.currency_code_id = g.currency_code_id "
+            "JOIN bulletin_dimension b ON b.bulletin_id = g.bulletin_id "
+            "WHERE c.currency_code = :currency ORDER BY g.data_publicacao, g.hora_publicacao"
+        )
+        gold_dol = pd.read_sql(query, connection, params={"currency": "USD"})
+        gold_euro = pd.read_sql(query, connection, params={"currency": "EUR"})
+
+    # Remove duplicate records based on publication date and bulletin type, keeping the last occurrence
     gold_dol = gold_dol.drop_duplicates(subset=["data_publicacao", "tipoboletim"], keep="last")
     gold_euro = gold_euro.drop_duplicates(subset=["data_publicacao", "tipoboletim"], keep="last")
 
-    # Faz o merge pelo campo de data
+    # Merge the USD and EUR gold data on publication date and bulletin type
     euro_dol = pd.merge(
         gold_dol,
         gold_euro,
@@ -28,23 +37,23 @@ def joins_cambio():
         suffixes=("_dol", "_euro")
     )
 
-    # Seleciona e renomeia colunas
+    # Select and rename relevant columns for further processing
     euro_dol = euro_dol[[
         "data_publicacao", "tipoboletim", "hora_publicacao_dol", "hora_publicacao_euro",
         "cotacao_venda_dol", "cotacao_venda_euro",
         "cotacao_compra_dol", "cotacao_compra_euro"
     ]]
 
-    # Calcula variações entre moedas
+    # Calculate variations between USD and EUR exchange rates
     euro_dol["variacao_compra_moeda"] = (euro_dol["cotacao_compra_dol"] - euro_dol["cotacao_compra_euro"]).round(3)
     euro_dol["variacao_venda_moeda"] = (euro_dol["cotacao_venda_dol"] - euro_dol["cotacao_venda_euro"]).round(3)
 
-    # Registra dados 
+    # Prepare the data for insertion into the consolidated table
     rows = euro_dol.to_dict(orient="records")
 
     metadata = sa.MetaData()
 
-    # Define a tabela consolidada
+    # Define the consolidated exchange rate table for EUR/USD
     cambio_eur_usd = sa.Table(
         "cambio_eur_usd",
         metadata,
@@ -65,25 +74,11 @@ def joins_cambio():
 
     metadata.create_all(engine)
 
-    if not rows:
-        return
-
     with engine.begin() as conn:
-
-    # Faz o upsert
-        stmt = insert(cambio_eur_usd).values(rows)
-
-        stmt = stmt.on_conflict_do_update(
-            index_elements=["data_publicacao", "tipoboletim"],
-            set_={
-                "hora_publicacao_dol" : stmt.excluded.hora_publicacao_dol,
-                "hora_publicacao_euro" : stmt.excluded.hora_publicacao_euro,
-                "cotacao_venda_dol": stmt.excluded.cotacao_venda_dol,
-                "cotacao_venda_euro": stmt.excluded.cotacao_venda_euro,
-                "cotacao_compra_dol": stmt.excluded.cotacao_compra_dol,
-                "cotacao_compra_euro": stmt.excluded.cotacao_compra_euro,
-                "variacao_compra_moeda": stmt.excluded.variacao_compra_moeda,
-                "variacao_venda_moeda": stmt.excluded.variacao_venda_moeda
-            }
-        )
-        conn.execute(stmt)
+        
+        # Clear existing records in the consolidated table before inserting new data
+        conn.execute(cambio_eur_usd.delete())
+        if not rows:
+            return
+        for start in range(0, len(rows), 500):
+            conn.execute(insert(cambio_eur_usd).values(rows[start:start + 500]))

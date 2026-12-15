@@ -1,3 +1,5 @@
+
+// API interacting with the Currency backend, including request handling, message display, and date formatting.
 window.CurrencyApi = {
   async request(path, options) {
     const response = await fetch(path, options || {});
@@ -16,12 +18,14 @@ window.CurrencyApi = {
     return body;
   },
 
+  // Display a message in the specified element with the given kind (info, success, error)
   showMessage(element, message, kind) {
     element.textContent = message;
     element.className = "notice notice-" + (kind || "info");
     element.hidden = false;
   },
 
+  // Format a date value according to the Brazilian Portuguese locale, handling both date and datetime strings.
   formatDate(value) {
     if (!value) return "—";
     return new Intl.DateTimeFormat("pt-BR", {

@@ -1,6 +1,8 @@
+// Get references to the history table rows and message elements
 const rows = document.getElementById("history-rows");
 const message = document.getElementById("history-message");
 
+// Function to map execution status to a human-readable label
 function statusLabel(status) {
   const labels = {
     queued: "Na fila",
@@ -11,6 +13,7 @@ function statusLabel(status) {
   return labels[status] || status || "Desconhecido";
 }
 
+// Function to load the execution history from the API and populate the table
 async function loadHistory() {
   rows.innerHTML = '<tr><td class="empty-state" colspan="5">Carregando execuções...</td></tr>';
   message.hidden = true;

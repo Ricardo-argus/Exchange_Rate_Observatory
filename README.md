@@ -1,6 +1,6 @@
 # Observatório de Câmbio
 
-Pipeline de monitoramento cambial com aplicação web para iniciar extrações, acompanhar execuções e exportar dados analíticos. As cotações de dólar (USD) e euro (EUR), em relação ao real (BRL), são consultadas diretamente na API PTAX do Banco Central do Brasil.
+Pipeline de monitoramento cambial com aplicação web para iniciar extrações, acompanhar execuções e exportar dados analíticos. As cotações de dólar (USD), euro (EUR) e libra esterlina (GBP), em relação ao real (BRL), são consultadas diretamente na API PTAX do Banco Central do Brasil.
 
 O projeto combina **Airflow**, **PostgreSQL** e **dbt** para organizar os dados em camadas **Bronze**, **Silver** e **Gold**, calcular variações e gerar gráficos. A aplicação web centraliza a operação do pipeline, sem depender de planilhas, VBA, ODBC ou arquivos de BI.
 
@@ -24,9 +24,9 @@ O projeto combina **Airflow**, **PostgreSQL** e **dbt** para organizar os dados 
 | --- | --- | --- |
 | Pipeline | `http://localhost:8000/` | Selecionar moedas, datas e tipo de boletim e enviar uma execução ao Airflow. |
 | Execuções | `http://localhost:8000/historico` | Consultar status, moedas e período das execuções, com link para os detalhes no Airflow. |
-| Exportação | `http://localhost:8000/exportacao` | Exportar `gold_dol_cambio` ou `gold_euro_cambio` em CSV ou XLSX. |
+| Exportação | `http://localhost:8000/exportacao` | Exportar cotações de `gold_cambio` por moeda em CSV ou XLSX. |
 
-A seleção de moedas aceita **USD**, **EUR** ou ambas. A data inicial pode ser escolhida a partir de **01/01/2022**; a data final é preenchida com o dia atual e não pode estar no futuro. Os tipos de boletim disponíveis são **Todos**, **Abertura** e **Fechamento**.
+A seleção aceita **USD**, **EUR** e **GBP**. A data inicial pode ser escolhida a partir de **01/01/2022**; a data final é preenchida com o dia atual e não pode estar no futuro. Os tipos de boletim disponíveis são **Todos**, **Abertura** e **Fechamento**.
 
 O histórico é consultado na API REST do Airflow. As exportações leem as tabelas Gold diretamente do PostgreSQL e refletem os dados acumulados disponíveis, não apenas uma execução específica.
 
@@ -39,30 +39,33 @@ Aplicação web
     |
     +--> API REST do Airflow: monitoramento_cambial
              |
-             +--> USD: PTAX -> Bronze -> Silver -> Gold
-             |
-             +--> EUR: PTAX -> Bronze -> Silver -> Gold
-             |
+             +--> USD / EUR / GBP: PTAX -> Bronze por moeda
+             +--> Dimensões de moeda e boletim -> silver_cambio -> gold_cambio
              +--> Join USD/EUR -> dbt run -> dbt test -> dbt docs generate
                                                        |
                                                        +--> Trigger: graficos_dag
 ```
 
-As ingestões de USD e EUR são executadas em paralelo quando ambas são selecionadas.
+As ingestões das moedas selecionadas são executadas em paralelo.
 
 - **Bronze**: o módulo compartilhado `ingestao_moeda.py` monta a consulta PTAX usando moeda e período, cria a tabela quando necessário e faz upsert pela data/hora da cotação.
-- **Silver**: o módulo compartilhado `processamento_moeda.py` calcula variações absolutas e percentuais de compra e venda, mantendo as tabelas atuais de USD e EUR.
-- **Gold**: os scripts publicam tabelas por moeda com data e hora de publicação e métricas de variação.
+- **Dimensões**: `currency_dimension` e `bulletin_dimension` identificam moedas e boletins, inclusive boletins intermediários existentes na Bronze.
+- **Silver**: `silver_cambio` consolida as cotações e calcula variações cronológicas separadamente por moeda.
+- **Gold**: `gold_cambio` mantém os IDs das dimensões e separa data e hora. Os consumidores consultam os nomes nas dimensões.
 - **Comparação cambial**: o join das tabelas Gold publica `cambio_eur_usd`.
 - **dbt e gráficos**: o pipeline executa os modelos e testes SQL e aciona a DAG de gráficos.
 
-Quando apenas uma moeda é selecionada, são executadas as etapas Bronze, Silver e Gold dessa moeda. O join, as tarefas dbt dependentes e o acionamento da DAG de gráficos são ignorados nessa execução.
+Silver e Gold são reconstruídas a partir dos dados Bronze acumulados, inclusive de moedas não selecionadas na execução atual. O join, dbt e gráficos são executados quando USD e EUR são selecionados; caso contrário são ignorados.
+
+Na primeira execução após a atualização, as tabelas unificadas são preenchidas a partir das tabelas Bronze já existentes. As antigas tabelas Silver e Gold por moeda não são removidas automaticamente. Para adicionar uma moeda, configure sua tabela em `TABLES_BY_CURRENCY` e seu nome em `CURRENCY_NAMES`, além de disponibilizá-la na aplicação; Silver e Gold não precisam de alterações.
+
+Na próxima execução Gold, as colunas redundantes `currency_code`, `currency_name` e `bulletin_type` são removidas de `gold_cambio` existente; seus valores permanecem nas dimensões.
 
 ## Testes e integração contínua
 
-O GitHub Actions executa testes unitários e de integração com PostgreSQL 13 em pushes e pull requests. O teste de integração cria e remove um esquema isolado para conferir o reprocessamento e a separação de USD e EUR. Para executá-los localmente, configure as variáveis `POSTGRES_*` e `RUN_POSTGRES_TESTS=1`, e rode `python -m unittest include.test.pytest.pytest1 include.test.pytest.test_processamento_moeda -v`. Sem `RUN_POSTGRES_TESTS=1`, os testes unitários ainda são executados.
+O GitHub Actions executa testes unitários e de integração com PostgreSQL 13 em pushes e pull requests. O teste de integração cria e remove um esquema isolado para conferir o reprocessamento e a consolidação de USD, EUR e GBP. Para executá-los localmente, configure as variáveis `POSTGRES_*` e `RUN_POSTGRES_TESTS=1`, e rode `python -m unittest include.test.pytest.pytest1 include.test.pytest.test_processamento_moeda -v`. Sem `RUN_POSTGRES_TESTS=1`, os testes unitários ainda são executados.
 
-O pipeline continua limitado a USD e EUR e às tabelas por moeda. Uma dimensão de moedas, tabelas consolidadas, staging/MERGE, Great Expectations e implantação automática ainda dependem de implementação e migração dos consumidores existentes.
+Staging/MERGE, Great Expectations e implantação automática seguem como evoluções futuras.
 
 ## Executar com Docker Compose
 

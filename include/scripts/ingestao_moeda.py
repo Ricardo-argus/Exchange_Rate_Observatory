@@ -1,20 +1,22 @@
 import os
 from datetime import date, datetime
 from typing import Dict, List, Optional
-
 import requests
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 
+# Mapping of currency codes to their respective database tables
 TABLES_BY_CURRENCY = {
     "USD": "bronze_dol_cambio",
     "EUR": "bronze_euro_cambio",
     "GBP": "bronze_libra_cambio",
 }
-ALLOWED_BULLETINS = {"TODOS", "Abertura", "Fechamento"}
 
+# Allowed bulletin types for filtering quotes
+ALLOWED_BULLETINS = {"TODOS", "Abertura", "Fechamento", "Intermediário"}
 
+# Create and return a database engine for PostgreSQL connection
 def _database_engine():
     required = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_DB")
     missing = [key for key in required if not os.getenv(key)]
@@ -35,7 +37,7 @@ def _database_engine():
         pool_pre_ping=True,
     )
 
-
+# Parse a date string or return the default date if None
 def _parse_date(value: Optional[str], default: date) -> date:
     if value is None:
         return default
@@ -45,13 +47,14 @@ def _parse_date(value: Optional[str], default: date) -> date:
         raise ValueError("Use datas no formato AAAA-MM-DD.") from exc
 
 
+# Parse a quote timestamp string into a datetime object
 def _parse_quote_timestamp(value: str) -> datetime:
     timestamp_format = "%Y-%m-%d %H:%M:%S"
     if "." in value:
         timestamp_format += ".%f"
     return datetime.strptime(value, timestamp_format)
 
-
+# Fetch currency quotes from the Central Bank API for a given period
 def _fetch_quotes(
     currency: str, start_date: date, end_date: date
 ) -> List[Dict[str, object]]:
@@ -78,6 +81,7 @@ def _fetch_quotes(
     return payload["value"]
 
 
+# Function to ingest currency data from the Central Bank API into the database
 def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_date: Optional[str] = None, bulletin: str = "TODOS",) -> int:
     if currency not in TABLES_BY_CURRENCY:
         raise ValueError("Moeda não suportada pelo pipeline: {}".format(currency))
@@ -107,7 +111,8 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
         }
         for item in raw_quotes
     ]
-
+    
+    # Prepare the metadata and table definition for the currency quotes
     metadata = sa.MetaData()
     table = sa.Table(
         TABLES_BY_CURRENCY[currency],
@@ -140,3 +145,31 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
         engine.dispose()
 
     return len(rows)
+
+
+# Function for ingesting GBP currency data
+def ingest_gbp_data(start_date=None, end_date=None, bulletin="TODOS"):
+    return ingest_currency_data(
+        "GBP", 
+        start_date=start_date, 
+        end_date=end_date, 
+        bulletin=bulletin,
+    )
+
+# Function for ingesting EUR currency data
+def ingest_euro_data(start_date=None, end_date=None, bulletin="TODOS"):
+    return ingest_currency_data(
+        "EUR",
+        start_date=start_date,
+        end_date=end_date,
+        bulletin=bulletin,
+    )
+
+# Function to ingest USD currency data
+def ingest_usd_data(start_date=None, end_date=None, bulletin="TODOS"):
+    return ingest_currency_data(
+        "USD",
+        start_date=start_date,
+        end_date=end_date,
+        bulletin=bulletin,
+    )
