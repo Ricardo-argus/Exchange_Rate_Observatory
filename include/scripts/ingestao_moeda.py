@@ -145,31 +145,3 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
         engine.dispose()
 
     return len(rows)
-
-
-# Function for ingesting GBP currency data
-def ingest_gbp_data(start_date=None, end_date=None, bulletin="TODOS"):
-    return ingest_currency_data(
-        "GBP", 
-        start_date=start_date, 
-        end_date=end_date, 
-        bulletin=bulletin,
-    )
-
-# Function for ingesting EUR currency data
-def ingest_euro_data(start_date=None, end_date=None, bulletin="TODOS"):
-    return ingest_currency_data(
-        "EUR",
-        start_date=start_date,
-        end_date=end_date,
-        bulletin=bulletin,
-    )
-
-# Function to ingest USD currency data
-def ingest_usd_data(start_date=None, end_date=None, bulletin="TODOS"):
-    return ingest_currency_data(
-        "USD",
-        start_date=start_date,
-        end_date=end_date,
-        bulletin=bulletin,
-    )
