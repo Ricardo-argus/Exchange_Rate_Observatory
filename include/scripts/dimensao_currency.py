@@ -2,6 +2,9 @@ from datetime import datetime, timezone
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from include.scripts.ingestao_moeda import _database_engine
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 # create currency dimension table metadata
 metadata = sa.MetaData()
@@ -45,6 +48,8 @@ def get_currency_dimension(currency_code):
     finally:
         engine.dispose()
 
+    logger.debug("Currency dimension script loaded.")
+    
 # upsert currency dimension by code
 def upsert_currency(currency_code, currency_name):
     engine = _database_engine()
@@ -62,11 +67,13 @@ def upsert_currency(currency_code, currency_name):
             return connection.execute(statement).scalar_one()
     finally:
         engine.dispose()
-
+    logger.debug("Currency upsert function defined.")
 
 # process a single currency type
 def process_currency_type_data(currency_code):
     currency_code = currency_code.upper()
     if currency_code not in CURRENCY_NAMES:
         raise ValueError("Nome não configurado para a moeda {}".format(currency_code))
-    return upsert_currency(currency_code, CURRENCY_NAMES[currency_code])
+    result = upsert_currency(currency_code, CURRENCY_NAMES[currency_code])
+    logger.debug("Processed currency code: %s", currency_code)
+    return result

@@ -5,9 +5,9 @@ from sqlalchemy.dialects.postgresql import insert
 from include.scripts.dimensao_bulletin import bulletin_dimension, normalize_bulletin
 from include.scripts.dimensao_currency import currency_dimension
 from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
+from logging import getLogger
 
-# Logger for the module
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
 
 # Metadata including currency and bulletin dimensions and the silver exchange rate table
 metadata = sa.MetaData()
@@ -44,7 +44,10 @@ def _calculate_variations(quotes):
         quotes["variacao_pct_{}".format(kind)] = (
             (column - previous) / previous.where(previous != 0) * 100
         ).round(2)
+
+    logger.debug("Calculated variations for quotes:\n%s", quotes)
     return quotes.fillna(0)
+
 
 
 # Function to process and insert silver exchange rate data into the database
@@ -71,6 +74,7 @@ def process_silver_data():
                     logger.info("Tabela Bronze %s ainda não existe", table_name)
                     continue
                 if code not in currencies:
+                    logger.error("Currency code %s not found in the currency dimension table.", code)
                     raise ValueError("Moeda ausente da dimensão: {}".format(code))
 
                 # Load the bronze table for the current currency
@@ -95,6 +99,7 @@ def process_silver_data():
                 # Identify any bulletin types in the quotes that are missing from the dimension table
                 missing = set(quotes["tipoboletim"]) - set(bulletins)
                 if missing:
+                    logger.error("Boletins ausentes da dimensão: %s", sorted(missing))
                     raise ValueError("Boletins ausentes da dimensão: {}".format(sorted(missing)))
 
                 # Calculate variations in the exchange rate quotes before inserting into the silver table
@@ -130,6 +135,5 @@ def process_silver_data():
                         )},
                     )
                     connection.execute(statement)
-                logger.info("Processadas %d cotações de %s na Silver", len(rows), code)
     finally:
         engine.dispose()

@@ -2,9 +2,13 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from include.scripts.ingestao_moeda import _database_engine
 from include.scripts.processamento_moeda import silver
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 # Define the gold exchange rate table and its processing function
 metadata = sa.MetaData()
+
 gold = sa.Table(
     "gold_cambio", metadata,
     sa.Column("id", sa.Integer, primary_key=True),
@@ -46,9 +50,13 @@ def process_gold_data():
             sa.func.round(silver.c.variacao_pct_venda, 3),
         ).select_from(silver)
 
+        logger.info("Executing query to select silver data for insertion into gold table.")
+
         # Insert the selected silver data into the gold table, handling conflicts on unique keys
         statement = insert(gold).from_select(columns, query)
+
         keys = ["currency_code_id", "bulletin_id", "data_publicacao", "hora_publicacao"]
+
         statement = statement.on_conflict_do_update(
             index_elements=keys,
             set_={name: getattr(statement.excluded, name) for name in columns if name not in keys},
@@ -75,6 +83,8 @@ def process_gold_data():
 
             # Delete gold records that do not have a matching silver record
             connection.execute(gold.delete().where(~matching_silver))
+
+            logger.info("Executing insert statement for gold data.")
             connection.execute(statement)
     finally:
         engine.dispose()
