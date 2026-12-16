@@ -4,6 +4,9 @@ from typing import Dict, List, Optional
 import requests
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 
 # Mapping of currency codes to their respective database tables
@@ -11,6 +14,13 @@ TABLES_BY_CURRENCY = {
     "USD": "bronze_dol_cambio",
     "EUR": "bronze_euro_cambio",
     "GBP": "bronze_libra_cambio",
+    "AUD": "bronze_dolar_australiano_cambio",
+    "CAD": "bronze_dolar_canadense_cambio",
+    "JPY": "bronze_iene_japones_cambio",
+    "CHF": "bronze_franco_suico_cambio",
+    "DKK": "bronze_coroa_dinamarquesa_cambio",
+    "SEK": "bronze_coroa_sueca_cambio",
+    "NOK": "bronze_coroa_norueguesa_cambio"
 }
 
 # Allowed bulletin types for filtering quotes
@@ -20,10 +30,11 @@ ALLOWED_BULLETINS = {"TODOS", "Abertura", "Fechamento", "Intermediário"}
 def _database_engine():
     required = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_DB")
     missing = [key for key in required if not os.getenv(key)]
-    if missing:
+    if missing:     
         raise RuntimeError(
             "Variáveis de conexão PostgreSQL ausentes: " + ", ".join(missing)
         )
+    logger.debug("Database engine function defined for PostgreSQL connection.")
 
     return sa.create_engine(
         sa.engine.URL.create(
@@ -44,6 +55,8 @@ def _parse_date(value: Optional[str], default: date) -> date:
     try:
         return date.fromisoformat(value)
     except ValueError as exc:
+        logger.debug("Date parsing failed for value: %s", value)
+
         raise ValueError("Use datas no formato AAAA-MM-DD.") from exc
 
 
@@ -72,11 +85,21 @@ def _fetch_quotes(
         "$select": "cotacaoCompra,cotacaoVenda,dataHoraCotacao,tipoBoletim",
         "$orderby": "dataHoraCotacao",
     }
+    logger.debug("Fetching quotes from Central Bank API for currency: %s, start_date: %s, end_date: %s", currency, start_date, end_date)
+    logger.debug("Request URL: %s", url)
+    logger.debug("Request params: %s", params)
 
     response = requests.get(url, params=params, timeout=(10, 60))
+
+    logger.debug("Received response with status code: %s", response.status_code)
+
+    logger.debug("Raising for status if response indicates an error.")
     response.raise_for_status()
+    
     payload = response.json()
     if not isinstance(payload, dict) or not isinstance(payload.get("value"), list):
+
+        logger.error("Unexpected response payload: %s", payload)
         raise ValueError("Resposta inesperada da API PTAX do Banco Central.")
     return payload["value"]
 
@@ -111,6 +134,7 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
         }
         for item in raw_quotes
     ]
+    logger.debug("Prepared rows for insertion: %s", rows)
     
     # Prepare the metadata and table definition for the currency quotes
     metadata = sa.MetaData()
@@ -141,35 +165,8 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
         )
         with engine.begin() as connection:
             connection.execute(statement)
+            logger.debug("Executed insert statement for currency: %s", currency)
     finally:
         engine.dispose()
 
     return len(rows)
-
-
-# Function for ingesting GBP currency data
-def ingest_gbp_data(start_date=None, end_date=None, bulletin="TODOS"):
-    return ingest_currency_data(
-        "GBP", 
-        start_date=start_date, 
-        end_date=end_date, 
-        bulletin=bulletin,
-    )
-
-# Function for ingesting EUR currency data
-def ingest_euro_data(start_date=None, end_date=None, bulletin="TODOS"):
-    return ingest_currency_data(
-        "EUR",
-        start_date=start_date,
-        end_date=end_date,
-        bulletin=bulletin,
-    )
-
-# Function to ingest USD currency data
-def ingest_usd_data(start_date=None, end_date=None, bulletin="TODOS"):
-    return ingest_currency_data(
-        "USD",
-        start_date=start_date,
-        end_date=end_date,
-        bulletin=bulletin,
-    )

@@ -2,6 +2,9 @@ from datetime import datetime, timezone
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 # create bulletin dimension table metadata
 metadata = sa.MetaData()
@@ -21,6 +24,8 @@ def normalize_bulletin(value):
         raise ValueError("Tipo de boletim não informado.")
     return value.strip().upper()
 
+logger.debug("Bulletin dimension script loaded.")
+
 # get bulletin dimension by type
 def get_bulletin_dimension(bulletin_type):
     bulletin_type = normalize_bulletin(bulletin_type)
@@ -35,6 +40,7 @@ def get_bulletin_dimension(bulletin_type):
             return dict(row._mapping) if row is not None else None
     finally:
         engine.dispose()
+logger.debug("Bulletin dimension functions defined.")
 
 # upsert bulletin dimension by type
 def upsert_bulletin(bulletin_type):
@@ -54,7 +60,9 @@ def upsert_bulletin(bulletin_type):
 
 # process a single bulletin type
 def process_bulletin_data(bulletin_type):
-    return upsert_bulletin(bulletin_type)
+    result = upsert_bulletin(bulletin_type)
+    logger.debug("Processed bulletin type: %s", bulletin_type)
+    return result
 
 
 # process all bronze bulletins
@@ -75,3 +83,5 @@ def process_bronze_bulletins():
             upsert_bulletin(bulletin_type)
     finally:
         engine.dispose()
+        
+logger.debug("Bronze bulletins processing defined.")

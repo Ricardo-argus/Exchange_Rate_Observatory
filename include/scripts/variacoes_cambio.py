@@ -2,6 +2,9 @@ import os
 import pandas as pd
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 # Database connection string for PostgreSQL
 CONN_STR = (
@@ -71,14 +74,17 @@ def joins_cambio():
         sa.UniqueConstraint("data_publicacao", "tipoboletim", name="unq_data_boletim"),
         extend_existing=True
     )
+    logger.info("Defined the consolidated exchange rate table for EUR/USD.")
 
     metadata.create_all(engine)
 
     with engine.begin() as conn:
         
         # Clear existing records in the consolidated table before inserting new data
+        logger.info("Clearing existing records in the consolidated table.")
         conn.execute(cambio_eur_usd.delete())
         if not rows:
+            logger.info("No new rows to insert into the consolidated table.")
             return
         for start in range(0, len(rows), 500):
             conn.execute(insert(cambio_eur_usd).values(rows[start:start + 500]))

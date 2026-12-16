@@ -4,6 +4,9 @@ from backend.services.airflow_service import (
     AirflowServiceError,
     create_airflow_service,
 )
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 # Router for handling requests related to historical pipeline executions
 router = APIRouter(prefix="/api/execucoes", tags=["execucoes"])
@@ -18,6 +21,8 @@ def listar_execucoes(limit: int = Query(50, ge=1, le=100)):
         runs = result.get("dag_runs", [])
         airflow_url = service.get_web_url()
     except AirflowServiceError as exc:
+        logger.error("Airflow service error: %s", exc)
+        
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     
     # Construct the response with the list of historical executions

@@ -2,7 +2,9 @@ import os
 from functools import lru_cache
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, URL
+from logging import getLogger
 
+logger = getLogger(__name__)
 
 # Function to get a cached SQLAlchemy engine for the PostgreSQL database
 @lru_cache(maxsize=1)
@@ -10,6 +12,7 @@ def get_engine() -> Engine:
     required = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST", "POSTGRES_DB")
     missing = [key for key in required if not os.getenv(key)]
     if missing:
+        logger.error("Variáveis de conexão PostgreSQL ausentes: %s", ", ".join(missing))
         raise RuntimeError(
             "Variáveis de conexão PostgreSQL ausentes: " + ", ".join(missing)
         )
