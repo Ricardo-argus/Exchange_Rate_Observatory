@@ -11,6 +11,13 @@ TABLES_BY_CURRENCY = {
     "USD": "bronze_dol_cambio",
     "EUR": "bronze_euro_cambio",
     "GBP": "bronze_libra_cambio",
+    "AUD": "bronze_dolar_australiano_cambio",
+    "CAD": "bronze_dolar_canadense_cambio",
+    "JPY": "bronze_iene_japones_cambio",
+    "CHF": "bronze_franco_suico_cambio",
+    "DKK": "bronze_coroa_dinamarquesa_cambio",
+    "SEK": "bronze_coroa_sueca_cambio",
+    "NOK": "bronze_coroa_norueguesa_cambio"
 }
 
 # Allowed bulletin types for filtering quotes

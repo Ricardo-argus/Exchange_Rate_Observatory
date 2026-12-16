@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/exportacoes", tags=["exportacoes"])
 
 # Endpoint for exporting gold-level exchange rate data
 @router.get("/gold")
-def exportar_gold(moeda: str = Query(..., regex="^(USD|EUR|GBP)$"),formato: str = Query("csv", regex="^(csv|xlsx)$"),):
+def exportar_gold(moeda: str = Query(..., regex="^(USD|EUR|GBP|AUD|CAD|JPY|CHF|DKK|SEK|NOK)$"),formato: str = Query("csv", regex="^(csv|xlsx)$"),):
     query = text(
         "SELECT g.*, c.currency_code, c.currency_name, b.bulletin_type "
         "FROM public.gold_cambio g "

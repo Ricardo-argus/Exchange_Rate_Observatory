@@ -39,8 +39,8 @@ def join_selected_currencies(**context):
 
     currencies = set(_run_conf(context).get("currencies", list(TABLES_BY_CURRENCY)))
 
-    if not {"USD", "EUR", "GBP"}.issubset(currencies):
-        raise AirflowSkipException("A comparação cambial requer USD, EUR e GBP.")
+    if not {"USD", "EUR"}.issubset(currencies):
+        raise AirflowSkipException("A comparação cambial requer USD e EUR.")
     return joins_cambio()
 
 # DAG definition for monitoring exchange rates

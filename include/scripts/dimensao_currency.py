@@ -21,6 +21,13 @@ CURRENCY_NAMES = {
     "USD": "Dólar Americano",
     "EUR": "Euro",
     "GBP": "Libra Esterlina",
+    "AUD": "Dólar Australiano",
+    "CAD": "Dólar Canadense",
+    "JPY": "Iene Japonês",
+    "CHF": "Franco Suíço",
+    "DKK": "Coroa Dinamarquesa",
+    "SEK": "Coroa Sueca",
+    "NOK": "Coroa Norueguesa"
 }
 
 
