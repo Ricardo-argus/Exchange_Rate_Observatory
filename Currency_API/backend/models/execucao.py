@@ -2,6 +2,9 @@ from datetime import date
 from typing import List
 from pydantic import BaseModel, validator
 from backend.models.moeda import MOEDAS_DISPONIVEIS
+from logging import getLogger
+
+logger = getLogger(__name__)
 
 
 # Pydantic model for handling pipeline execution requests
@@ -35,8 +38,10 @@ class PipelineRequest(BaseModel):
         if invalidas:
             raise ValueError("Moedas não suportadas: " + ", ".join(invalidas))
         
+        logger.info("Validated currencies: %s", currencies)
+        
         return currencies
-
+    
     # Validator for the end date to ensure it is not before the start date and not in the future
     @validator("end_date")
     def validar_periodo(cls, end_date, values):
@@ -48,7 +53,7 @@ class PipelineRequest(BaseModel):
         
         if end_date > date.today():
             raise ValueError("A data final não pode estar no futuro.")
-        
+
         return end_date
 
     # Validator for the bulletin type to ensure it is one of the allowed values
@@ -57,4 +62,7 @@ class PipelineRequest(BaseModel):
         
         if bulletin not in {"TODOS", "Abertura", "Fechamento", "Intermediário"}:
             raise ValueError("Tipo de boletim inválido.")
+        
+        logger.info("Validated bulletin type: %s", bulletin)
+
         return bulletin
