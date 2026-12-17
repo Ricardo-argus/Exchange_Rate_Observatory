@@ -38,6 +38,7 @@ services:
     volumes:
       - ./dags:/opt/airflow/dags
       - ./include:/opt/airflow/include
+      - ./gx_tests:/opt/airflow/gx_tests
       - ./logs:/opt/airflow/logs
       - ./charts:/opt/airflow/output_charts
     ports:
@@ -60,6 +61,7 @@ services:
     volumes:
       - ./dags:/opt/airflow/dags
       - ./include:/opt/airflow/include
+      - ./gx_tests:/opt/airflow/gx_tests
       - ./logs:/opt/airflow/logs
       - ./charts:/opt/airflow/output_charts
     command: scheduler
