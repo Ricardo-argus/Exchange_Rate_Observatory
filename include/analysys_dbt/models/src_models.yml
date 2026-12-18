@@ -1,0 +1,45 @@
+version: 2
+
+sources:
+  - name: silver 
+    database: "{{ env_var('POSTGRES_DB') }}"
+    schema: public               
+    tables: 
+      - name: silver_cambio
+        description: "Consolidated currency quotations and variations"
+      - name: currency_dimension
+        description: "Currency codes and names"
+  - name: gold_dol_euro
+    database: "{{ env_var('POSTGRES_DB') }}"
+    schema: public               
+    tables: 
+      - name: cambio_eur_usd
+        description: "currency calculated between USD and EUR"
+        columns:
+          - name: variacao_compra_moeda
+            description: "variation of buying euros currency compared to USD"
+          - name: variacao_venda_moeda
+            description: "variation of sold euros currency compared to USD"
+          - name: cotacao_venda_dol
+            description: "value of dollar selling rate by date"
+
+  - name: gold
+    database: "{{ env_var('POSTGRES_DB') }}"
+    schema: public               
+    tables: 
+      - name: gold_cambio
+        description: "currency table for gold cambio including all currency variations and rates"
+        columns:
+          - name: variacao_compra_moeda
+            description: "variation of buying euros currency compared to USD"
+          - name: variacao_venda_moeda
+            description: "variation of sold euros currency compared to USD"
+          - name: cotacao_venda
+            description: "value of dollar selling rate by date"
+          - name: cotacao_compra
+            description: "value of dollar buying rate by date"
+          - name: currency_code_id
+            description: "currency code associated with the rate"
+          - name: bulletin_id
+            description: "bulletin identifier associated with the rate"
+  
