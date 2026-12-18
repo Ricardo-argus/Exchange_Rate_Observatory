@@ -37,6 +37,6 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install test dependencies
-        run: python -m pip install pandas sqlalchemy requests psycopg2-binary great_expectations
+        run: python -m pip install pandas sqlalchemy requests psycopg2-binary great_expectations pytest
       - name: Run unit and PostgreSQL integration tests
-        run: python -m unittest gx_tests.test_bronze_gx gx_tests.test_silver_gx -v
+        run: python -m pytest gx_tests/test_bronze_gx.py gx_tests/test_silver_gx.py -v
