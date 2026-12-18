@@ -2,7 +2,7 @@ WITH selling_EURUSD_variation_2025 AS(
     SELECT 
     variacao_venda_moeda, 
     data_publicacao 
-    FROM {{ source('gold', 'cambio_eur_usd') }}
+    FROM {{ source('gold_dol_euro', 'cambio_eur_usd') }}
 )
 
 SELECT AVG(variacao_venda_moeda) FROM selling_EURUSD_variation_2025
