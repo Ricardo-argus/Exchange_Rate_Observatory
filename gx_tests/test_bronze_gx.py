@@ -6,11 +6,7 @@ import include.scripts.ingestao_moeda as ingestao
 
 
 # Validate DataFrame against Great Expectations suite
-def _validar_dataframe_gx( 
-    df: pd.DataFrame,
-    suite: gx.ExpectationSuite,
-):
-    context = gx.get_context(mode="ephemeral")
+def _validar_dataframe_gx(df: pd.DataFrame, suite: gx.ExpectationSuite,context,):
 
     data_source = context.data_sources.add_pandas(
         name="pandas_bronze_ds"
@@ -20,10 +16,8 @@ def _validar_dataframe_gx(
         name="bronze_asset"
     )
 
-    batch_definition = (
-        asset.add_batch_definition_whole_dataframe(
-            "bronze_batch"
-        )
+    batch_definition = asset.add_batch_definition_whole_dataframe(
+        "bronze_batch"
     )
 
     batch = batch_definition.get_batch(
@@ -31,7 +25,6 @@ def _validar_dataframe_gx(
     )
 
     return batch.validate(suite)
-
 
 
 def _suite_bronze_cambio() -> gx.ExpectationSuite:
@@ -202,9 +195,16 @@ def test_ingest_currency_data_valida_com_gx(
     ) == [5.413, 5.451]
 
     # Run Great Expectations
+    context = gx.get_context(mode="ephemeral")
+
+    # create Great Expectations context
+    suite = _suite_bronze_cambio()
+
+    # run validation with Great Expectations
     resultado_gx = _validar_dataframe_gx(
         df_bronze,
-        _suite_bronze_cambio(),
+        suite,
+        context,
     )
 
     # Retrieve failed expectations
