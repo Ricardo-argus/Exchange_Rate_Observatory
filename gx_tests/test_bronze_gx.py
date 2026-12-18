@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import sqlalchemy as sa
 import include.scripts.ingestao_moeda as ingestao
+from sqlalchemy import inspect
 
 # function to validate a DataFrame against a Great Expectations suite
 def _validar_dataframe_gx(df: pd.DataFrame, suite: gx.ExpectationSuite):
@@ -85,6 +86,9 @@ def test_ingest_currency_data_valida_com_gx(monkeypatch):
     )
 
     assert total_inserido == 2
+
+    print("Tabelas existentes:", inspect(engine_teste).get_table_names())
+    print("Tabela esperada:", ingestao.TABLES_BY_CURRENCY["USD"])
 
     with engine_teste.connect() as conn:
         df_bronze = pd.read_sql(
