@@ -1,62 +1,119 @@
-# great expectations test for ingestao moeda bronze lake
 import great_expectations as gx
-import numpy as np
 import pandas as pd
+import pytest
 import sqlalchemy as sa
 import include.scripts.ingestao_moeda as ingestao
-from sqlalchemy import inspect
 
-# function to validate a DataFrame against a Great Expectations suite
-def _validar_dataframe_gx(df: pd.DataFrame, suite: gx.ExpectationSuite):
-    context = gx.get_context()
-    data_source = context.data_sources.add_pandas(name="pandas_bronze_ds")
-    asset = data_source.add_dataframe_asset(name="bronze_asset")
-    batch_def = asset.add_batch_definition_whole_dataframe("bronze_batch")
-    batch = batch_def.get_batch(batch_parameters={"dataframe": df})
+
+# Validate DataFrame against Great Expectations suite
+def _validar_dataframe_gx( 
+    df: pd.DataFrame,
+    suite: gx.ExpectationSuite,
+):
+    context = gx.get_context(mode="ephemeral")
+
+    data_source = context.data_sources.add_pandas(
+        name="pandas_bronze_ds"
+    )
+
+    asset = data_source.add_dataframe_asset(
+        name="bronze_asset"
+    )
+
+    batch_definition = (
+        asset.add_batch_definition_whole_dataframe(
+            "bronze_batch"
+        )
+    )
+
+    batch = batch_definition.get_batch(
+        batch_parameters={"dataframe": df}
+    )
+
     return batch.validate(suite)
 
-# Function to create the Great Expectations suite for the Bronze currency table
+
+
 def _suite_bronze_cambio() -> gx.ExpectationSuite:
-    suite = gx.ExpectationSuite(name="suite_bronze_cambio")
 
-    # Colunas esperadas na tabela Bronze
-    for col in ("cotacao_compra", "cotacao_venda", "datahoracotacao", "tipoboletim"):
-        suite.add_expectation(gx.expectations.ExpectColumnToExist(column=col))
-        suite.add_expectation(gx.expectations.ExpectColumnValuesToNotBeNull(column=col))
+    suite = gx.ExpectationSuite(
+        name="suite_bronze_cambio"
+    )
 
-    # Cotações cambiais devem ser positivas
+    colunas_esperadas = [
+        "cotacao_compra",
+        "cotacao_venda",
+        "datahoracotacao",
+        "tipoboletim",
+    ]
+
+    # validate expected columns and non-null values
+    for coluna in colunas_esperadas:
+
+        suite.add_expectation(
+            gx.expectations.ExpectColumnToExist(
+                column=coluna
+            )
+        )
+
+        suite.add_expectation(
+            gx.expectations.ExpectColumnValuesToNotBeNull(
+                column=coluna
+            )
+        )
+
+    # positive quotes
+    for coluna in (
+        "cotacao_compra",
+        "cotacao_venda",
+    ):
+
+        suite.add_expectation(
+            gx.expectations.ExpectColumnValuesToBeBetween(
+                column=coluna,
+                min_value=0.0001,
+            )
+        )
+
+    # unique timestamp
     suite.add_expectation(
-        gx.expectations.ExpectColumnValuesToBeBetween(
-            column="cotacao_compra", min_value=0.0001
+        gx.expectations.ExpectColumnValuesToBeUnique(
+            column="datahoracotacao"
         )
     )
-    suite.add_expectation(
-        gx.expectations.ExpectColumnValuesToBeBetween(
-            column="cotacao_venda", min_value=0.0001
-        )
-    )
 
-    # Timestamp da cotação deve ser único (espelha unique=True em datahoracotacao)
-    suite.add_expectation(
-        gx.expectations.ExpectColumnValuesToBeUnique(column="datahoracotacao")
-    )
-
-    # Boletins esperados após filtro/ingestão
+    # allowed bulletins
     suite.add_expectation(
         gx.expectations.ExpectColumnValuesToBeInSet(
             column="tipoboletim",
-            value_set=["Abertura", "Intermediário", "Fechamento"],
+            value_set=[
+                "Abertura",
+                "Intermediário",
+                "Fechamento",
+            ],
         )
     )
 
     return suite
 
-# Test for ingest_currency_data function with Great Expectations validation
-def test_ingest_currency_data_valida_com_gx(monkeypatch):
-    
-    engine_teste = sa.create_engine("sqlite:///:memory:")
+@pytest.fixture
+def engine_bronze(tmp_path):
 
-    payload_falso = [
+    # SQLite in a temporary file to keep data available across connections.
+    caminho_banco = tmp_path / "bronze_test.db"
+
+    engine = sa.create_engine(
+        f"sqlite:///{caminho_banco}"
+    )
+
+    yield engine
+
+    engine.dispose()
+
+@pytest.fixture
+def payload_bronze():
+
+    return [
         {
             "cotacaoCompra": 5.4123,
             "cotacaoVenda": 5.4130,
@@ -71,13 +128,28 @@ def test_ingest_currency_data_valida_com_gx(monkeypatch):
         },
     ]
 
-    monkeypatch.setattr(ingestao, "_database_engine", lambda: engine_teste)
+
+def test_ingest_currency_data_valida_com_gx(
+    monkeypatch,
+    engine_bronze,
+    payload_bronze,
+):
+
+    # Replace application database connection
+    monkeypatch.setattr(
+        ingestao,
+        "_database_engine",
+        lambda: engine_bronze,
+    )
+
+    # Mock API response
     monkeypatch.setattr(
         ingestao,
         "_fetch_quotes",
-        lambda currency, start, end: payload_falso,
+        lambda currency, start, end: payload_bronze,
     )
 
+    # Execute actual ingestion
     total_inserido = ingestao.ingest_currency_data(
         currency="USD",
         start_date="2026-12-15",
@@ -85,23 +157,63 @@ def test_ingest_currency_data_valida_com_gx(monkeypatch):
         bulletin="TODOS",
     )
 
-    assert total_inserido == 2
+    # Validate returned count
+    assert total_inserido == 2, (
+        f"Esperados 2 registros, recebidos {total_inserido}"
+    )
 
-    print("Tabelas existentes:", inspect(engine_teste).get_table_names())
-    print("Tabela esperada:", ingestao.TABLES_BY_CURRENCY["USD"])
+    tabela_bronze = ingestao.TABLES_BY_CURRENCY["USD"]
 
-    with engine_teste.connect() as conn:
+    # Check existing tables
+    inspector = sa.inspect(engine_bronze)
+
+    tabelas = inspector.get_table_names()
+
+    assert tabela_bronze in tabelas, (
+        f"Tabela {tabela_bronze} nao encontrada. "
+        f"Tabelas existentes: {tabelas}"
+    )
+
+    # Query persisted data
+    with engine_bronze.connect() as conn:
+
         df_bronze = pd.read_sql(
-            f"SELECT * FROM {ingestao.TABLES_BY_CURRENCY['USD']}",
+            sa.text(f'SELECT * FROM "{tabela_bronze}"'),
             conn,
         )
 
-    assert not df_bronze.empty
-    resultado_gx = _validar_dataframe_gx(df_bronze, _suite_bronze_cambio())
+    # Validate persistence
+    assert not df_bronze.empty, (
+        "A tabela Bronze foi criada, mas esta vazia."
+    )
 
+    assert len(df_bronze) == 2, (
+        f"Esperados 2 registros na Bronze, "
+        f"encontrados {len(df_bronze)}"
+    )
+
+    # Validate integrity of persisted values
+    assert sorted(
+        df_bronze["cotacao_compra"].astype(float).round(4).tolist()
+    ) == [5.4123, 5.45]
+
+    assert sorted(
+        df_bronze["cotacao_venda"].astype(float).round(4).tolist()
+    ) == [5.413, 5.451]
+
+    # Run Great Expectations
+    resultado_gx = _validar_dataframe_gx(
+        df_bronze,
+        _suite_bronze_cambio(),
+    )
+
+    # Retrieve failed expectations
     falhas = [
-        r.expectation_config.type
-        for r in resultado_gx.results
-        if not r.success
+        resultado.expectation_config.type
+        for resultado in resultado_gx.results
+        if not resultado.success
     ]
-    assert resultado_gx.success, f"Expectativas falharam no GX: {falhas}"
+
+    assert resultado_gx.success, (
+        f"Falhas nas expectativas Bronze: {falhas}"
+    )
