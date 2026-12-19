@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: silver 
     database: "{{ env_var('POSTGRES_DB') }}"
-    schema: public               
+    schema: public
     tables: 
       - name: silver_cambio
         description: "Consolidated currency quotations and variations"
@@ -25,7 +25,7 @@ sources:
 
   - name: gold
     database: "{{ env_var('POSTGRES_DB') }}"
-    schema: public               
+    schema: public
     tables: 
       - name: gold_cambio
         description: "currency table for gold cambio including all currency variations and rates"
@@ -42,4 +42,8 @@ sources:
             description: "currency code associated with the rate"
           - name: bulletin_id
             description: "bulletin identifier associated with the rate"
+      - name: currency_dimension
+        description: "Currency codes and names"
+      - name: bulletin_dimension
+        description: "Bulletin types"
   
