@@ -71,9 +71,11 @@ services:
     env_file:
       - .env
     volumes:
-      - .:/usr/app
+      - ./include/analysys_dbt:/usr/app
     working_dir: /usr/app
-    command: ["dbt", "run"]
+    environment:
+      DBT_PROFILES_DIR: /usr/app
+    command: [ "run"]
 
   currency-api:
     build:

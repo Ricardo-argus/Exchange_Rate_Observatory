@@ -93,15 +93,32 @@ with DAG(
     with TaskGroup("dbt_process") as dbt_process:
         rodar_dbt = BashOperator(
             task_id="dbt_run",
-            bash_command="cd /opt/airflow/include/analysys_dbt && dbt run --profiles-dir /opt/airflow/include/analysys_dbt",
+            bash_command=(
+                "dbt run "
+                    "--project-dir/opt/airflow/include/analysys_dbt"
+                    "--profiles-dir /opt/airflow/include/analysys_dbt" 
+                    "--target-path /tmp/dbt_target_airflow "
+                    "--log-path /tmp/dbt_logs_airflow"
+            ),
         )
         teste_models = BashOperator(
             task_id="dbt_test",
-            bash_command="cd /opt/airflow/include/analysys_dbt && dbt test --profiles-dir /opt/airflow/include/analysys_dbt",
+            bash_command="""
+                "dbt test"
+                    "--project-dir/opt/airflow/include/analysys_dbt"
+                    "--profiles-dir /opt/airflow/include/analysys_dbt"
+                    "--target-path /tmp/dbt_target_airflow "
+                    "--log-path /tmp/dbt_logs_airflow"""
         )
         criar_dag_models = BashOperator(
             task_id="dbt_dag",
-            bash_command="cd /opt/airflow/include/analysys_dbt && dbt docs generate --profiles-dir /opt/airflow/include/analysys_dbt",
+            bash_command=(
+                "dbt docs generate  "
+                    "--project-dir/opt/airflow/include/analysys_dbt"
+                    "--profiles-dir /opt/airflow/include/analysys_dbt"
+                    "--target-path /tmp/dbt_target_airflow "
+                    "--log-path /tmp/dbt_logs_airflow"
+            ),
         )
         rodar_dbt >> teste_models >> criar_dag_models
 

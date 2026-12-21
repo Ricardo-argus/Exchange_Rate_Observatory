@@ -9,6 +9,9 @@ sources:
         description: "Consolidated currency quotations and variations"
       - name: currency_dimension
         description: "Currency codes and names"
+      - name: bulletin_dimension
+        description: "Bulletin types"
+        
   - name: gold_dol_euro
     database: "{{ env_var('POSTGRES_DB') }}"
     schema: public               
@@ -42,8 +45,4 @@ sources:
             description: "currency code associated with the rate"
           - name: bulletin_id
             description: "bulletin identifier associated with the rate"
-      - name: currency_dimension
-        description: "Currency codes and names"
-      - name: bulletin_dimension
-        description: "Bulletin types"
   
