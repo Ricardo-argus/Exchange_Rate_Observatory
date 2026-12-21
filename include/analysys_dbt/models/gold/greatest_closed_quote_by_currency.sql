@@ -24,9 +24,9 @@ final_joined_result AS (
         rq.hora_publicacao,
         rq.cotacao_venda
     FROM ranked_quotes rq
-    JOIN {{ source('gold', 'currency_dimension') }} cd
+    JOIN {{ source('silver', 'currency_dimension') }} cd
       ON cd.currency_code_id = rq.currency_code_id
-    JOIN {{ source('gold', 'bulletin_dimension') }} bd
+    JOIN {{ source('silver', 'bulletin_dimension') }} bd
       ON bd.bulletin_id = rq.bulletin_id
     WHERE rq.rn = 1
 )

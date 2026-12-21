@@ -8,9 +8,9 @@ WITH usd_quotes AS (
         cd.currency_code,
         bd.bulletin_type
     FROM {{ source('gold', 'gold_cambio') }} gc
-    JOIN {{ source('gold', 'currency_dimension') }} cd
+    JOIN {{ source('silver', 'currency_dimension') }} cd
       ON cd.currency_code_id = gc.currency_code_id
-    JOIN {{ source('gold', 'bulletin_dimension') }} bd
+    JOIN {{ source('silver', 'bulletin_dimension') }} bd
       ON bd.bulletin_id = gc.bulletin_id
     WHERE cd.currency_code = 'USD'
 ),
