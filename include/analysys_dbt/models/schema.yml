@@ -2,9 +2,115 @@ version: 2
 
 models:
   - name: mean_pct_venda_2025
-    description: "Average of venda pct in 2025 year"
+    description: "Average USD selling variation percentage through 2025."
     columns:
       - name: media_pct_venda
-        description: "media_pct_venda describes average variation along the days of the currency"
+        description: "Average USD selling variation percentage."
         data_tests:
           - unique
+          - not_null
+
+  - name: mean_euro_venda_2025
+    description: "Average EUR selling quotation for 2025."
+
+  - name: fill_nullselling
+    description: "USD Silver selling quotations with null values replaced by zero."
+
+  - name: duplicate_rows_dol
+    description: "Duplicate USD Silver quote groups for the configured uniqueness keys."
+
+  - name: greatest_closed_quote_by_currency
+    description: "Highest Gold selling quotation for each currency."
+    columns:
+      - name: currency_code_id
+        description: "Currency code identifier"
+        data_tests:
+          - unique
+          - not_null
+
+      - name: data_publicacao
+        description: "Publication date"
+        data_tests:
+          - not_null
+
+      - name: cotacao_venda
+        description: "Closed quote value"
+        data_tests:
+          - not_null
+
+  - name: most_expensive_selling_USD_closed_value
+    description: "Highest selling quotation recorded for USD in the Gold layer."
+    columns:
+      - name: currency_code
+        description: "Currency code"
+        data_tests:
+          - not_null
+
+      - name: bulletin_type
+        description: "Bulletin type"
+        data_tests:
+          - not_null
+
+      - name: data_publicacao
+        description: "Publication date"
+        data_tests:
+          - not_null
+
+      - name: maior_valor_venda
+        description: "Highest USD selling quote"
+        data_tests:
+          - not_null
+
+  - name: Max_purchaseEURUSD_2025
+    description: "Maximum EUR/USD purchase variation in 2025."
+
+  - name: avg_2024_to_2025selling
+    description: "Average EUR/USD selling quotation from 2024 onward."
+
+  - name: variation_sellingEURUSD_2025
+    description: "Average EUR/USD selling variation in 2025."
+
+  - name: Validate_sellingUSD
+    description: "Flags daily USD selling quotation changes greater than 20 percent."
+
+  - name: validate_variation_quotes
+    description: "Validates inconsistencies in daily USD selling and purchase quotations."
+    columns:
+      - name: currency_code
+        description: "Currency code"
+        data_tests:
+          - not_null
+
+      - name: bulletin_type
+        description: "Bulletin type"
+        data_tests:
+          - not_null
+
+      - name: datahoracotacao
+        description: "Quotation date and time"
+        data_tests:
+          - not_null
+
+      - name: cotacao_compra
+        description: "Purchase quotation"
+        data_tests:
+          - not_null
+          - variacao_cotacao:
+              coluna_particao: currency_code
+              coluna_data: datahoracotacao
+              limite: 0.2
+              config:
+                severity: error
+                store_failures: true
+
+      - name: cotacao_venda
+        description: "Selling quotation"
+        data_tests:
+          - not_null
+          - variacao_cotacao:
+              coluna_particao: currency_code
+              coluna_data: datahoracotacao
+              limite: 0.2
+              config:
+                severity: error
+                store_failures: true
