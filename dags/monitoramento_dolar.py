@@ -91,36 +91,27 @@ with DAG(
 
     # Task group for running dbt processes
     with TaskGroup("dbt_process") as dbt_process:
+
+    # Execute all dbt models
         rodar_dbt = BashOperator(
             task_id="dbt_run",
-            bash_command=(
-                "dbt run "
-                    "--project-dir/opt/airflow/include/analysys_dbt"
-                    "--profiles-dir /opt/airflow/include/analysys_dbt" 
-                    "--target-path /tmp/dbt_target_airflow "
-                    "--log-path /tmp/dbt_logs_airflow"
-            ),
+            bash_command="dbt run --project-dir /opt/airflow/include/analysys_dbt --profiles-dir /opt/airflow/include/analysys_dbt --target-path /tmp/dbt_target_airflow --log-path /tmp/dbt_logs_airflow",
         )
+
+    # Execute all dbt tests
         teste_models = BashOperator(
             task_id="dbt_test",
-            bash_command="""
-                "dbt test"
-                    "--project-dir/opt/airflow/include/analysys_dbt"
-                    "--profiles-dir /opt/airflow/include/analysys_dbt"
-                    "--target-path /tmp/dbt_target_airflow "
-                    "--log-path /tmp/dbt_logs_airflow"""
+            bash_command="dbt test --project-dir /opt/airflow/include/analysys_dbt --profiles-dir /opt/airflow/include/analysys_dbt --target-path /tmp/dbt_target_airflow --log-path /tmp/dbt_logs_airflow",
         )
+
+    # Generate dbt documentation
         criar_dag_models = BashOperator(
             task_id="dbt_dag",
-            bash_command=(
-                "dbt docs generate  "
-                    "--project-dir/opt/airflow/include/analysys_dbt"
-                    "--profiles-dir /opt/airflow/include/analysys_dbt"
-                    "--target-path /tmp/dbt_target_airflow "
-                    "--log-path /tmp/dbt_logs_airflow"
-            ),
+            bash_command="dbt docs generate --project-dir /opt/airflow/include/analysys_dbt --profiles-dir /opt/airflow/include/analysys_dbt --target-path /tmp/dbt_target_airflow --log-path /tmp/dbt_logs_airflow",
         )
-        rodar_dbt >> teste_models >> criar_dag_models
+
+    # Dependências
+    rodar_dbt >> teste_models >> criar_dag_models
 
     # Task for triggering the graphs DAG after dbt processes are complete
     trigger_graficos = TriggerDagRunOperator(
