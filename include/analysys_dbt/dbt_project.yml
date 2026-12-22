@@ -30,8 +30,9 @@ clean-targets:         # directories to be removed by `dbt clean`
 # files using the `{{ config(...) }}` macro.
 models:
   observatorio_cambio:
-    +materialized: view
     silver:
-      +schema: public
+      +materialized: view
+      
     gold:
-      +schema: public
+      +materialized: view
+      
