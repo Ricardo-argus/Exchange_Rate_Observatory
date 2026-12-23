@@ -166,7 +166,7 @@ Definida em `dags/graficos_gen.py`:
 - Executa gráficos gerados com Pandas/Seaborn/Matplotlib.
 - Grava os resultados em `charts/` e no volume `./charts`.
 
-Os gráficos atuais incluem cotação de venda do dólar, distribuição de variações e médias mensais de USD versus EUR.
+Os gráficos atuais usam a cotação de fechamento da camada Gold e incluem: evolução da cotação de venda (USD, EUR, GBP e CHF), histogramas da variação diária percentual entre fechamentos consecutivos, comparação ano a ano do dólar e do euro (média mensal por ano e variação contra o mesmo mês do ano anterior) e médias mensais de USD versus EUR nos últimos 12 meses.
 
 ## Executar com Docker Compose
 
