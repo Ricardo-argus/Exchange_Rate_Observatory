@@ -26,7 +26,7 @@ def _validar_dataframe_gx(df: pd.DataFrame, suite: gx.ExpectationSuite,context,)
 
     return batch.validate(suite)
 
-
+# Create and return a Great Expectations suite for bronze-level exchange rate data
 def _suite_bronze_cambio() -> gx.ExpectationSuite:
 
     suite = gx.ExpectationSuite(
@@ -89,6 +89,7 @@ def _suite_bronze_cambio() -> gx.ExpectationSuite:
 
     return suite
 
+# Test for validating bronze-level currency ingestion with Great Expectations
 @pytest.fixture
 def engine_bronze(tmp_path):
 
@@ -103,6 +104,7 @@ def engine_bronze(tmp_path):
 
     engine.dispose()
 
+# Fixture for providing a sample payload for bronze-level ingestion tests
 @pytest.fixture
 def payload_bronze():
 

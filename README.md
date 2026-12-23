@@ -146,7 +146,7 @@ Na primeira execução, dados já existentes na Bronze são consolidados nas tab
 
 ### `monitoramento_cambial`
 
-Definida em `dags/monitoramento_dolar.py`:
+Definida em `dags/monitoramento_cambial.py`:
 
 - Agendamento diário em `@daily`, com `catchup=False`.
 - Ingestão paralela das moedas selecionadas.

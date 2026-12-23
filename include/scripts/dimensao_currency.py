@@ -8,6 +8,8 @@ logger = getLogger(__name__)
 
 # create currency dimension table metadata
 metadata = sa.MetaData()
+
+# define the currency dimension table structure in the database
 currency_dimension = sa.Table(
     "currency_dimension", metadata,
     sa.Column("currency_code_id", sa.Integer, primary_key=True),
@@ -48,7 +50,7 @@ def get_currency_dimension(currency_code):
     finally:
         engine.dispose()
 
-    logger.debug("Currency dimension script loaded.")
+    logger.debug("Currency dimension script loaded and ready.")
     
 # upsert currency dimension by code
 def upsert_currency(currency_code, currency_name):
@@ -67,7 +69,7 @@ def upsert_currency(currency_code, currency_name):
             return connection.execute(statement).scalar_one()
     finally:
         engine.dispose()
-    logger.debug("Currency upsert function defined.")
+    logger.debug("Currency upsert function defined and ready.")
 
 # process a single currency type
 def process_currency_type_data(currency_code):

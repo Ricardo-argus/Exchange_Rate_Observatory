@@ -8,6 +8,8 @@ logger = getLogger(__name__)
 
 # create bulletin dimension table metadata
 metadata = sa.MetaData()
+
+# define the bulletin dimension table structure in the database
 bulletin_dimension = sa.Table(
     "bulletin_dimension", metadata,
     sa.Column("bulletin_id", sa.Integer, primary_key=True),
@@ -28,8 +30,12 @@ logger.debug("Bulletin dimension script loaded.")
 
 # get bulletin dimension by type
 def get_bulletin_dimension(bulletin_type):
+
+    # Normalize the bulletin type for consistent comparison and storage
     bulletin_type = normalize_bulletin(bulletin_type)
+
     engine = _database_engine()
+    
     try:
         with engine.connect() as connection:
             row = connection.execute(
@@ -40,12 +46,16 @@ def get_bulletin_dimension(bulletin_type):
             return dict(row._mapping) if row is not None else None
     finally:
         engine.dispose()
-logger.debug("Bulletin dimension functions defined.")
+logger.debug("Bulletin dimension functions defined and ready.")
 
 # upsert bulletin dimension by type
 def upsert_bulletin(bulletin_type):
+
+    # Normalize the bulletin type and prepare for upsert into the database
     bulletin_type = normalize_bulletin(bulletin_type)
+
     engine = _database_engine()
+
     try:
         metadata.create_all(engine)
         statement = insert(bulletin_dimension).values(bulletin_type=bulletin_type)
@@ -60,6 +70,7 @@ def upsert_bulletin(bulletin_type):
 
 # process a single bulletin type
 def process_bulletin_data(bulletin_type):
+
     result = upsert_bulletin(bulletin_type)
     logger.debug("Processed bulletin type: %s", bulletin_type)
     return result
@@ -69,6 +80,7 @@ def process_bulletin_data(bulletin_type):
 def process_bronze_bulletins():
     """Inclui também boletins intermediários retornados pela API PTAX."""
     engine = _database_engine()
+
     try:
         inspector = sa.inspect(engine)
         types = set()
@@ -84,4 +96,4 @@ def process_bronze_bulletins():
     finally:
         engine.dispose()
         
-logger.debug("Bronze bulletins processing defined.")
+logger.debug("Bronze bulletins processing defined and ready.")

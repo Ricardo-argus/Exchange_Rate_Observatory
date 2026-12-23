@@ -3,15 +3,12 @@ import pandas as pd
 import numpy as np
 import sqlalchemy as sa
 import seaborn as sns
+from include.scripts.ingestao_moeda import _database_engine
 import matplotlib.pyplot as plt
 
 
-# database connection string and engine creation
-CONN_STR = (
-    f"postgresql+psycopg2://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}"
-    f"@{os.getenv('POSTGRES_HOST')}:{os.getenv('POSTGRES_PORT')}/{os.getenv('POSTGRES_DB')}"
-)
-engine = sa.create_engine(CONN_STR)
+# Database connection for PostgreSQL and engine creation
+engine = _database_engine()
 
 # function to generate line and histogram graphs for exchange rates
 def graph_py(output_dir="/opt/airflow/output_charts"):
