@@ -1,4 +1,4 @@
-# Lista de libs: pandas, sqlalchemy, requests, dbt-postgres
+# List of libraries: pandas, sqlalchemy, requests, dbt-postgres
 pandas
 sqlalchemy
 requests
