@@ -57,6 +57,7 @@ def process_gold_data():
 
         keys = ["currency_code_id", "bulletin_id", "data_publicacao", "hora_publicacao"]
 
+        # Define the conflict resolution strategy for the insert statement
         statement = statement.on_conflict_do_update(
             index_elements=keys,
             set_={name: getattr(statement.excluded, name) for name in columns if name not in keys},
