@@ -67,31 +67,39 @@ def engine_gold(tmp_path):
     yield engine
     engine.dispose()
 
+# Adapter that makes the PostgreSQL upsert used by processamento_gold run on SQLite
+class SQLiteInsertAdapter:
+    def __init__(self, table):
+        self.table = table
+        self.statement = None
+
+    @property
+    def excluded(self):
+        return self.statement.excluded
+
+    # SQLite needs a WHERE clause in INSERT ... SELECT ... ON CONFLICT to avoid parsing ambiguity
+    def from_select(self, columns, query):
+        self.statement = sqlite_insert(self.table).from_select(
+            columns,
+            query.where(sa.true()),
+        )
+        return self
+
+    def on_conflict_do_update(self, **kwargs):
+        return self.statement.on_conflict_do_update(**kwargs)
+
+# Helper function to create a silver row for testing purposes
+def _silver_row(when, bulletin_id, compra, venda):
+    return {
+        "currency_code_id": 1, "bulletin_id": bulletin_id, "datahoracotacao": when,
+        "cotacao_compra": compra, "cotacao_venda": venda,
+        "variacao_compra": 0.0, "variacao_venda": 0.0,
+        "variacao_pct_compra": 0.0, "variacao_pct_venda": 0.0,
+    }
+
+
 # Test function to validate the processing of gold data with Great Expectations
 def test_process_gold_data_valida_com_gx(monkeypatch, engine_gold):
-    class SQLiteInsertAdapter:
-        def __init__(self, table):
-            self.table = table
-            self.statement = None
-
-        # Initialize the statement as None
-        @property
-        def excluded(self):
-            return self.statement.excluded
-
-        # Define the from_select method to create an insert statement from a select query
-        def from_select(self, columns, query):
-            self.statement = sqlite_insert(self.table).from_select(
-                columns,
-                query.where(sa.true()),
-            )
-            return self
-        
-        # Define the on_conflict_do_update method to handle conflict resolution
-        def on_conflict_do_update(self, **kwargs):
-            return self.statement.on_conflict_do_update(**kwargs)
-
-    # Patch the insert method in processamento_gold to use the SQLiteInsertAdapter
     monkeypatch.setattr(
         processamento_gold,
         "_database_engine",
@@ -143,10 +151,10 @@ def test_process_gold_data_valida_com_gx(monkeypatch, engine_gold):
             conn,
         )
 
-    # Print the contents of the gold DataFrame for debugging purposes
+    # Quotes keep the 4 decimal places from Silver (no rounding to 2 decimals)
     assert len(df_gold) == 2
-    assert sorted(df_gold["cotacao_compra"].astype(float).tolist()) == [5.41, 5.45]
-    assert sorted(df_gold["cotacao_venda"].astype(float).tolist()) == [5.41, 5.45]
+    assert sorted(df_gold["cotacao_compra"].astype(float).tolist()) == [5.4123, 5.45]
+    assert sorted(df_gold["cotacao_venda"].astype(float).tolist()) == [5.413, 5.451]
 
     # Validate the gold DataFrame against the Great Expectations suite
     context = gx.get_context(mode="ephemeral")
@@ -163,3 +171,35 @@ def test_process_gold_data_valida_com_gx(monkeypatch, engine_gold):
         if not resultado.success
     ]
     assert resultado_gx.success, f"Falhas nas expectativas Gold: {falhas}"
+
+# Test incremental processing of gold data
+def test_process_gold_data_incremental(monkeypatch, engine_gold):
+    monkeypatch.setattr(processamento_gold, "_database_engine", lambda: engine_gold)
+    monkeypatch.setattr(processamento_gold, "insert", SQLiteInsertAdapter)
+    silver.metadata.create_all(engine_gold)
+    processamento_gold.gold.create(engine_gold, checkfirst=True)
+
+    # Insert initial silver and gold data for the incremental processing test
+    with engine_gold.begin() as conn:
+        conn.execute(silver.insert(), [
+            _silver_row(datetime(2026, 12, 14, 13, 0), 2, 0.0351, 0.0352),
+            _silver_row(datetime(2026, 12, 15, 13, 0), 2, 0.0353, 0.0354),
+        ])
+        # Gold row outside the window without Silver match: must be left untouched
+        conn.execute(processamento_gold.gold.insert().values(
+            currency_code_id=1, bulletin_id=2,
+            data_publicacao=datetime(2026, 12, 13).date(),
+            hora_publicacao=datetime(2026, 12, 13, 13, 0).time(),
+            cotacao_compra=0.0350, cotacao_venda=0.0351,
+        ))
+
+    resultado = processamento_gold.process_gold_data(start_date="2026-12-15")
+
+    # Verify the result of the incremental processing
+    assert resultado == {"start_date": "2026-12-15"}
+    with engine_gold.connect() as conn:
+        df_gold = pd.read_sql(sa.text(
+            "SELECT cotacao_venda FROM gold_cambio ORDER BY cotacao_venda"
+        ), conn)
+    # Day 13 orphan kept (outside window), day 14 not processed, day 15 inserted with 4 decimals
+    assert df_gold["cotacao_venda"].astype(float).tolist() == [0.0351, 0.0354]

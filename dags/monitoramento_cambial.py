@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from airflow import DAG
 from airflow.exceptions import AirflowSkipException
 from airflow.operators.bash import BashOperator
@@ -14,10 +14,37 @@ from include.scripts.processamento_moeda import process_silver_data
 from include.scripts.variacoes_cambio import joins_cambio
 
 
+# Each scheduled run re-reads the last days so missed runs, weekends and holidays are
+# recovered automatically (ingestion and Silver/Gold upserts are idempotent)
+LOOKBACK_DAYS = 7
+
+
 # Functions for handling DAG run configuration and currency ingestion
 def _run_conf(context):
     dag_run = context.get("dag_run")
     return getattr(dag_run, "conf", None) or {}
+
+
+# Ingestion window: conf dates (manual/API runs) or the run's data interval plus the lookback
+def _ingestion_window(context):
+    conf = _run_conf(context)
+    today = date.today()
+
+    interval_end = context.get("data_interval_end")
+    end = min(interval_end.date(), today) if interval_end else today
+
+    interval_start = context.get("data_interval_start")
+    start = min(interval_start.date(), end) if interval_start else end
+    start -= timedelta(days=int(conf.get("lookback_days", LOOKBACK_DAYS)))
+
+    return conf.get("start_date", start.isoformat()), conf.get("end_date", end.isoformat())
+
+
+# Silver/Gold start date: None (full refresh) only when explicitly requested via conf
+def _processing_start(context):
+    if _run_conf(context).get("full_refresh"):
+        return None
+    return _ingestion_window(context)[0]
 
 # Function to ingest currency data for a specific currency if selected in the DAG run configuration
 def _ingest(currency, **context):
@@ -27,12 +54,27 @@ def _ingest(currency, **context):
     if currency not in conf.get("currencies", list(TABLES_BY_CURRENCY)):
         raise AirflowSkipException("{} não selecionada para esta execução".format(currency))
     
-    today = date.today().isoformat()
+    start_date, end_date = _ingestion_window(context)
 
     return ingest_currency_data(
-        currency, start_date=conf.get("start_date", today),
-        end_date=conf.get("end_date", today), bulletin=conf.get("bulletin", "TODOS"),
+        currency, start_date=start_date,
+        end_date=end_date, bulletin=conf.get("bulletin", "TODOS"),
     )
+
+
+# Process Silver incrementally from the ingestion window start
+def _process_silver(**context):
+    return process_silver_data(start_date=_processing_start(context))
+
+
+# Process Gold from the same start Silver effectively used (Silver may force a full refresh)
+def _process_gold(**context):
+    silver_result = context["ti"].xcom_pull(task_ids="silver_cambio")
+    if silver_result is not None:
+        start_date = silver_result.get("start_date")
+    else:
+        start_date = _processing_start(context)
+    return process_gold_data(start_date=start_date)
 
 # Function to join selected currencies for exchange rate comparison
 def join_selected_currencies(**context):
@@ -50,6 +92,7 @@ with DAG(
     schedule_interval="@daily",
     catchup=False,
     max_active_runs=1,
+    default_args={"retries": 2, "retry_delay": timedelta(minutes=5)},
 ) as dag:
     
     ingest_tasks = [
@@ -81,10 +124,10 @@ with DAG(
         bulletin_tasks[-1] >> bronze_bulletins
 
     # Task for processing silver-level exchange rate data
-    silver_task = PythonOperator(task_id="silver_cambio", python_callable=process_silver_data)
+    silver_task = PythonOperator(task_id="silver_cambio", python_callable=_process_silver)
 
     # Task for processing gold-level exchange rate data
-    gold_task = PythonOperator(task_id="gold_cambio", python_callable=process_gold_data)
+    gold_task = PythonOperator(task_id="gold_cambio", python_callable=_process_gold)
 
     # Task for joining selected currencies for exchange rate comparison
     join_task = PythonOperator(task_id="join_cambial", python_callable=join_selected_currencies)
