@@ -2,16 +2,13 @@ import os
 import pandas as pd
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from include.scripts.ingestao_moeda import _database_engine
 from logging import getLogger
 
 logger = getLogger(__name__)
 
-# Database connection string for PostgreSQL
-CONN_STR = (
-    f"postgresql+psycopg2://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}"
-    f"@{os.getenv('POSTGRES_HOST')}:{os.getenv('POSTGRES_PORT')}/{os.getenv('POSTGRES_DB')}"
-)
-engine = sa.create_engine(CONN_STR)
+# Database connection for PostgreSQL
+engine = _database_engine()
 
 def joins_cambio():
 
