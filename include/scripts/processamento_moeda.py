@@ -52,7 +52,9 @@ def _calculate_variations(quotes):
 
 # Function to process and insert silver exchange rate data into the database
 def process_silver_data():
+
     engine = _database_engine()
+
     try:
         silver.create(engine, checkfirst=True)
         inspector = sa.inspect(engine)
@@ -98,6 +100,8 @@ def process_silver_data():
 
                 # Identify any bulletin types in the quotes that are missing from the dimension table
                 missing = set(quotes["tipoboletim"]) - set(bulletins)
+                logger.debug("Missing bulletins: %s", sorted(missing))
+
                 if missing:
                     logger.error("Boletins ausentes da dimensão: %s", sorted(missing))
                     raise ValueError("Boletins ausentes da dimensão: {}".format(sorted(missing)))
@@ -112,9 +116,13 @@ def process_silver_data():
 
                 # Determine which existing silver records are obsolete and need to be deleted
                 current_keys = {(row["bulletin_id"], row["datahoracotacao"]) for row in rows}
+
+                # Fetch existing silver records for this currency from the database
                 existing = connection.execute(sa.select(
                     silver.c.id, silver.c.bulletin_id, silver.c.datahoracotacao
                 ).where(silver.c.currency_code_id == currencies[code]))
+
+                # Identify obsolete silver records that are no longer present in the current set of quotes
                 obsolete = [row.id for row in existing
                             if (row.bulletin_id, row.datahoracotacao) not in current_keys]
 

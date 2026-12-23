@@ -57,7 +57,10 @@ def exportar_gold(moeda: str = Query(..., regex="^(USD|EUR|GBP|AUD|CAD|JPY|CHF|D
             "application/vnd.openxmlformats-officedocument."
             "spreadsheetml.sheet"
         )
+
         extension = "xlsx"
+
+    # Reset the output buffer's position to the beginning before streaming the response
     output.seek(0)
 
     logger.info("Preparing streaming response for currency: %s", moeda)

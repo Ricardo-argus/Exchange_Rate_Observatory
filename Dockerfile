@@ -1,8 +1,8 @@
-# Customização da imagem do Airflow (para instalar dbt e pandas)
+# customization of image
 FROM apache/airflow:2.7.0
 
-# Copia requirements para dentro da imagem
+# Copy requirements into the image
 COPY requirements.txt .
 
-# Instala todas as libs de uma vez
+# Install all libraries at once
 RUN pip install --no-cache-dir -r requirements.txt

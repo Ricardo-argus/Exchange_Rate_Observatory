@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/pipelines", tags=["pipelines"])
 # Endpoint for triggering the execution of the exchange rate monitoring pipeline
 @router.post("/executar", status_code=202)
 def executar_pipeline(request: PipelineRequest):
-    conf = request.dict()
+    conf = request.model_dump()
     conf["start_date"] = request.start_date.isoformat()
     conf["end_date"] = request.end_date.isoformat()
 

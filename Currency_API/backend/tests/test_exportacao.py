@@ -6,7 +6,7 @@ from backend.routes.exportacao import exportar_gold
 # Tests for the exportacao route, specifically the exportar_gold function
 class ExportacaoTests(unittest.TestCase):
     def test_exports_selected_currency_from_consolidated_gold(self):
-        for currency in ("USD", "EUR", "GBP"):
+        for currency in ("USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "DKK", "NOK", "SEK"):
             with self.subTest(currency=currency), \
                     patch("backend.routes.exportacao.get_engine"), \
                     patch("backend.routes.exportacao.pd.read_sql_query",

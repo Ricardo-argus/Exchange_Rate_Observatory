@@ -68,9 +68,7 @@ def _parse_quote_timestamp(value: str) -> datetime:
     return datetime.strptime(value, timestamp_format)
 
 # Fetch currency quotes from the Central Bank API for a given period
-def _fetch_quotes(
-    currency: str, start_date: date, end_date: date
-) -> List[Dict[str, object]]:
+def _fetch_quotes(currency: str, start_date: date, end_date: date) -> List[Dict[str, object]]:
     url = (
         "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
         "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,"
@@ -112,13 +110,18 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
         raise ValueError("Tipo de boletim não suportado: {}".format(bulletin))
 
     today = date.today()
+
     start = _parse_date(start_date, today)
+
     end = _parse_date(end_date, today)
+
+    logger.debug("Parsed start date: %s", start)
     if start > end:
         raise ValueError("A data inicial deve ser anterior à data final.")
     if end > today:
         raise ValueError("A data final não pode estar no futuro.")
 
+    # Fetch raw quotes from the Central Bank API for the specified currency and date range
     raw_quotes = _fetch_quotes(currency, start, end)
     if bulletin != "TODOS":
         raw_quotes = [
@@ -138,6 +141,8 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
     
     # Prepare the metadata and table definition for the currency quotes
     metadata = sa.MetaData()
+
+    # Define the table structure for the currency quotes in the database
     table = sa.Table(
         TABLES_BY_CURRENCY[currency],
         metadata,
@@ -149,6 +154,8 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
     )
 
     engine = _database_engine()
+
+    # Create the database engine for executing SQL statements
     try:
         metadata.create_all(engine)
         if not rows:
