@@ -123,20 +123,20 @@ Boletins como `Abertura`, `Fechamento` e `Intermediário` são normalizados em m
 
 ### Silver
 
-`silver_cambio` consolida todas as tabelas Bronze existentes. Para cada combinação de moeda e boletim, calcula:
+`silver_cambio` consolida todas as tabelas Bronze existentes. Para cada combinação de moeda e boletim, calcula (sempre em relação à cotação anterior **do mesmo boletim**, com 4 casas decimais):
 
 - `variacao_compra`
 - `variacao_venda`
 - `variacao_pct_compra`
 - `variacao_pct_venda`
 
-Os registros são reprocessados por moeda, atualizados por conflito e removidos quando deixaram de existir na Bronze.
+O processamento é incremental: recebe uma data inicial e recalcula apenas as cotações a partir dela, usando a última cotação anterior de cada boletim como referência. Os registros da janela são atualizados por conflito e removidos quando deixaram de existir na Bronze. Sem data inicial, faz o reprocessamento completo. Quando a lógica de cálculo muda (versão gravada como comentário da tabela), a próxima execução faz o reprocessamento completo automaticamente.
 
 ### Gold
 
-`gold_cambio` usa IDs das dimensões e separa data e hora em `data_publicacao` e `hora_publicacao`. Cotações são arredondadas para duas casas decimais e variações para três.
+`gold_cambio` usa IDs das dimensões e separa data e hora em `data_publicacao` e `hora_publicacao`. Cotações e variações mantêm as 4 casas decimais da PTAX (`NUMERIC(10,4)`), preservando moedas de valor baixo como JPY. A Gold processa a mesma janela usada pela Silver.
 
-Na primeira execução, dados já existentes na Bronze são consolidados nas tabelas Silver e Gold. O processamento remove registros Gold sem correspondência em Silver e remove, quando existentes, as antigas colunas redundantes `currency_code`, `currency_name` e `bulletin_type`.
+Na primeira execução, dados já existentes na Bronze são consolidados nas tabelas Silver e Gold. O processamento remove registros Gold sem correspondência em Silver (dentro da janela processada) e remove, quando existentes, as antigas colunas redundantes `currency_code`, `currency_name` e `bulletin_type`. Tabelas antigas com 2 casas decimais (`gold_cambio` e `cambio_eur_usd`) são migradas automaticamente para 4 casas; as views dependentes (modelos dbt) são removidas na migração e recriadas pelo `dbt run` da mesma DAG.
 
 ### Comparação USD/EUR
 
@@ -148,15 +148,15 @@ Na primeira execução, dados já existentes na Bronze são consolidados nas tab
 
 Definida em `dags/monitoramento_cambial.py`:
 
-- Agendamento diário em `@daily`, com `catchup=False`.
+- Agendamento diário em `@daily`, com `catchup=False` e 2 tentativas automáticas por tarefa.
 - Ingestão paralela das moedas selecionadas.
 - Uma ingestão parcial não impede as tarefas independentes que obtiveram sucesso.
-- Atualização das dimensões e do processamento Silver/Gold.
+- Atualização das dimensões e do processamento Silver/Gold incremental.
 - Join USD/EUR somente quando USD e EUR estão presentes.
 - Execução de `dbt run`, `dbt test` e `dbt docs generate`.
 - Disparo da DAG de gráficos.
 
-Sem configuração manual, a DAG usa a data atual e todas as moedas configuradas.
+Sem configuração manual, a DAG usa o intervalo de dados da execução (`data_interval_start`/`data_interval_end`) com uma folga de 7 dias para trás, recuperando automaticamente execuções perdidas, fins de semana e feriados, e processa todas as moedas configuradas. Parâmetros opcionais de `conf`: `start_date`, `end_date`, `currencies`, `bulletin`, `lookback_days` e `full_refresh` (`true` reprocessa Silver/Gold por completo).
 
 ### `graficos_dag`
 
@@ -166,7 +166,7 @@ Definida em `dags/graficos_gen.py`:
 - Executa gráficos gerados com Pandas/Seaborn/Matplotlib.
 - Grava os resultados em `charts/` e no volume `./charts`.
 
-Os gráficos atuais incluem cotação de venda do dólar, distribuição de variações e médias mensais de USD versus EUR.
+Os gráficos atuais usam a cotação de fechamento da camada Gold e incluem: evolução da cotação de venda (USD, EUR, GBP e CHF), histogramas da variação diária percentual entre fechamentos consecutivos, comparação ano a ano do dólar e do euro (média mensal por ano e variação contra o mesmo mês do ano anterior) e médias mensais de USD versus EUR nos últimos 12 meses.
 
 ## Executar com Docker Compose
 
@@ -337,6 +337,7 @@ Exchange_Rate_Observatory/
 |   |   |-- processamento_moeda.py
 |   |   |-- processamento_gold.py
 |   |   |-- variacoes_cambio.py
+|   |   |-- schema_utils.py
 |   |   `-- graficos.py
 |   `-- analysys_dbt/
 |-- gx_tests/
