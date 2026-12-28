@@ -37,7 +37,7 @@ cambio_eur_usd   CSV / XLSX
 dbt + gráficos
 ```
 
-## Tecnologias
+## Stack
 
 | Camada | Tecnologias |
 | --- | --- |
@@ -71,7 +71,6 @@ Moedas suportadas:
 
 Tipos de boletim:
 
-- Todos
 - Abertura
 - Fechamento
 - Intermediário
