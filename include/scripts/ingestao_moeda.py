@@ -4,6 +4,7 @@ from typing import Dict, List, Optional
 import requests
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from include.scripts.schema_utils import rename_legacy_primary_key
 from logging import getLogger
 
 logger = getLogger(__name__)
@@ -146,7 +147,7 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
     table = sa.Table(
         TABLES_BY_CURRENCY[currency],
         metadata,
-        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+        sa.Column("id_cambio", sa.Integer, primary_key=True, autoincrement=True),
         sa.Column("cotacao_compra", sa.Numeric(10, 4)),
         sa.Column("cotacao_venda", sa.Numeric(10, 4)),
         sa.Column("datahoracotacao", sa.TIMESTAMP, nullable=False, unique=True),
@@ -159,6 +160,8 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
     try:
         metadata.create_all(engine)
         if not rows:
+            with engine.begin() as connection:
+                rename_legacy_primary_key(connection, table)
             return 0
 
         statement = insert(table).values(rows)
@@ -171,6 +174,7 @@ def ingest_currency_data(currency: str, start_date: Optional[str] = None, end_da
             },
         )
         with engine.begin() as connection:
+            rename_legacy_primary_key(connection, table)
             connection.execute(statement)
             logger.debug("Executed insert statement for currency: %s", currency)
     finally:
