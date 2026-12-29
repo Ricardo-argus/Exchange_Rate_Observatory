@@ -2,7 +2,9 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from include.scripts.ingestao_moeda import _database_engine
 from include.scripts.processamento_moeda import silver
-from include.scripts.schema_utils import ensure_numeric_columns, parse_start
+from include.scripts.schema_utils import (
+    ensure_numeric_columns, parse_start, rename_legacy_primary_key,
+)
 from logging import getLogger
 
 logger = getLogger(__name__)
@@ -13,7 +15,7 @@ metadata = sa.MetaData()
 
 gold = sa.Table(
     "gold_cambio", metadata,
-    sa.Column("id", sa.Integer, primary_key=True),
+    sa.Column("id_cambio", sa.Integer, primary_key=True),
     sa.Column("currency_code_id", sa.Integer, nullable=False),
     sa.Column("bulletin_id", sa.Integer, nullable=False),
     sa.Column("data_publicacao", sa.Date, nullable=False),
@@ -43,6 +45,8 @@ def process_gold_data(start_date=None):
 
         # Execute the insert statement within a transaction block
         with engine.begin() as connection:
+            rename_legacy_primary_key(connection, silver)
+            rename_legacy_primary_key(connection, gold)
             existing_columns = {
                 column["name"] for column in sa.inspect(connection).get_columns("gold_cambio")
             }
@@ -86,7 +90,7 @@ def process_gold_data(start_date=None):
             )
 
             # Gold records without a matching silver record (within the processed window)
-            matching_silver = sa.select(silver.c.id).where(
+            matching_silver = sa.select(silver.c.id_cambio).where(
                 silver.c.currency_code_id == gold.c.currency_code_id,
                 silver.c.bulletin_id == gold.c.bulletin_id,
                 sa.cast(silver.c.datahoracotacao, sa.Date) == gold.c.data_publicacao,

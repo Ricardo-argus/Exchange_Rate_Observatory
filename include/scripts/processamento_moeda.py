@@ -5,7 +5,9 @@ from sqlalchemy.dialects.postgresql import insert
 from include.scripts.dimensao_bulletin import bulletin_dimension, normalize_bulletin
 from include.scripts.dimensao_currency import currency_dimension
 from include.scripts.ingestao_moeda import TABLES_BY_CURRENCY, _database_engine
-from include.scripts.schema_utils import parse_start, schema_version_matches, set_schema_version
+from include.scripts.schema_utils import (
+    parse_start, rename_legacy_primary_key, schema_version_matches, set_schema_version,
+)
 from logging import getLogger
 
 logger = getLogger(__name__)
@@ -19,7 +21,7 @@ bulletin_dimension.to_metadata(metadata)
 # Define the silver exchange rate table with its columns and constraints
 silver = sa.Table(
     "silver_cambio", metadata,
-    sa.Column("id", sa.Integer, primary_key=True),
+    sa.Column("id_cambio", sa.Integer, primary_key=True),
     sa.Column("currency_code_id", sa.Integer,
               sa.ForeignKey("currency_dimension.currency_code_id"), nullable=False),
     sa.Column("bulletin_id", sa.Integer,
@@ -105,6 +107,7 @@ def process_silver_data(start_date=None):
 
 
         with engine.begin() as connection:
+            rename_legacy_primary_key(connection, silver)
             if start is not None and not schema_version_matches(
                 connection, silver.name, SILVER_SCHEMA_VERSION
             ):
@@ -163,20 +166,20 @@ def process_silver_data(start_date=None):
 
                 # Fetch existing silver records for this currency (within the processed window)
                 existing_query = sa.select(
-                    silver.c.id, silver.c.bulletin_id, silver.c.datahoracotacao
+                    silver.c.id_cambio, silver.c.bulletin_id, silver.c.datahoracotacao
                 ).where(silver.c.currency_code_id == currencies[code])
                 if start is not None:
                     existing_query = existing_query.where(silver.c.datahoracotacao >= start)
                 existing = connection.execute(existing_query)
 
                 # Identify obsolete silver records that are no longer present in the current set of quotes
-                obsolete = [row.id for row in existing
+                obsolete = [row.id_cambio for row in existing
                             if (row.bulletin_id, row.datahoracotacao) not in current_keys]
 
                 # Delete obsolete silver records in batches of 500
                 for offset in range(0, len(obsolete), 500):
                     connection.execute(silver.delete().where(
-                        silver.c.id.in_(obsolete[offset:offset + 500])
+                        silver.c.id_cambio.in_(obsolete[offset:offset + 500])
                     ))
                     
                 # Insert or update silver records in batches of 500
