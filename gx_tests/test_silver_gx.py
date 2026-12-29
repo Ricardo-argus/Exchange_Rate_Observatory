@@ -99,7 +99,7 @@ def test_process_silver_data_valida_com_gx(monkeypatch, engine_silver):
         bronze = sa.Table(
             "bronze_dol_cambio",
             sa.MetaData(),
-            sa.Column("id", sa.Integer, primary_key=True),
+            sa.Column("id_cambio", sa.Integer, primary_key=True),
             sa.Column("cotacao_compra", sa.Numeric(10, 4)),
             sa.Column("cotacao_venda", sa.Numeric(10, 4)),
             sa.Column("datahoracotacao", sa.TIMESTAMP, nullable=False),
@@ -136,6 +136,7 @@ def test_process_silver_data_valida_com_gx(monkeypatch, engine_silver):
 
     # Validate the contents of the silver DataFrame for basic correctness before running Great Expectations
     assert len(df_silver) == 2
+    assert "id_cambio" in df_silver.columns
     assert df_silver["currency_code_id"].eq(1).all()
     assert set(df_silver["bulletin_id"]) == {1, 2}
     assert df_silver["variacao_compra"].notna().all()
@@ -172,7 +173,7 @@ def _seed_bronze(engine, quotes):
         ])
         bronze = sa.Table(
             "bronze_dol_cambio", sa.MetaData(),
-            sa.Column("id", sa.Integer, primary_key=True),
+            sa.Column("id_cambio", sa.Integer, primary_key=True),
             sa.Column("cotacao_compra", sa.Numeric(10, 4)),
             sa.Column("cotacao_venda", sa.Numeric(10, 4)),
             sa.Column("datahoracotacao", sa.TIMESTAMP, nullable=False),

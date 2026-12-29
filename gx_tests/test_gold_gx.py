@@ -153,6 +153,7 @@ def test_process_gold_data_valida_com_gx(monkeypatch, engine_gold):
 
     # Quotes keep the 4 decimal places from Silver (no rounding to 2 decimals)
     assert len(df_gold) == 2
+    assert "id_cambio" in df_gold.columns
     assert sorted(df_gold["cotacao_compra"].astype(float).tolist()) == [5.4123, 5.45]
     assert sorted(df_gold["cotacao_venda"].astype(float).tolist()) == [5.413, 5.451]
 

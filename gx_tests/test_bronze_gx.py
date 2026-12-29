@@ -144,6 +144,18 @@ def test_ingest_currency_data_valida_com_gx(
         lambda currency, start, end: payload_bronze,
     )
 
+    # Simulate an existing table that still has the legacy primary key name.
+    legacy_table = sa.Table(
+        ingestao.TABLES_BY_CURRENCY["USD"],
+        sa.MetaData(),
+        sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+        sa.Column("cotacao_compra", sa.Numeric(10, 4)),
+        sa.Column("cotacao_venda", sa.Numeric(10, 4)),
+        sa.Column("datahoracotacao", sa.TIMESTAMP, nullable=False, unique=True),
+        sa.Column("tipoboletim", sa.String(50)),
+    )
+    legacy_table.create(engine_bronze)
+
     # Execute actual ingestion
     total_inserido = ingestao.ingest_currency_data(
         currency="USD",
@@ -186,6 +198,7 @@ def test_ingest_currency_data_valida_com_gx(
         f"Esperados 2 registros na Bronze, "
         f"encontrados {len(df_bronze)}"
     )
+    assert "id_cambio" in df_bronze.columns
 
     # Validate integrity of persisted values
     assert sorted(

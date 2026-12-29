@@ -19,6 +19,32 @@ def parse_start(value: Union[None, str, date, datetime]) -> Optional[datetime]:
     except ValueError as exc:
         raise ValueError("Use datas no formato AAAA-MM-DD.") from exc
 
+# rename legacy primary key column "id" to "id_cambio" if it exists
+def rename_legacy_primary_key(connection, table: sa.Table) -> bool:
+    columns = {
+        column["name"] for column in sa.inspect(connection).get_columns(table.name)
+    }
+    if "id_cambio" in columns:
+        if "id" in columns:
+            raise RuntimeError(
+                "Tabela {} possui as colunas id e id_cambio.".format(table.name)
+            )
+        return False
+    if "id" not in columns:
+        raise RuntimeError(
+            "Tabela {} não possui a chave primária id nem id_cambio.".format(table.name)
+        )
+
+    preparer = connection.dialect.identifier_preparer
+    connection.execute(sa.text(
+        "ALTER TABLE {} RENAME COLUMN {} TO {}".format(
+            preparer.quote(table.name), preparer.quote("id"), preparer.quote("id_cambio")
+        )
+    ))
+    logger.info("Renamed primary key column id to id_cambio in %s.", table.name)
+    return True
+
+
 # Ensure that numeric columns in the table have the declared precision and scale, dropping dependent views if necessary.
 def ensure_numeric_columns(connection, table: sa.Table) -> bool:
 
